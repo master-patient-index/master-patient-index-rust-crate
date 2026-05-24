@@ -78,7 +78,9 @@ impl Hooks for App {
         Ok(())
     }
 
-    fn register_tasks(_tasks: &mut Tasks) {}
+    fn register_tasks(tasks: &mut Tasks) {
+        tasks.register(crate::tasks::ReindexTask);
+    }
 
     async fn truncate(_db: &DatabaseConnection) -> LocoResult<()> {
         Ok(())

@@ -27,6 +27,7 @@ pub mod observability;
 pub mod privacy;
 pub mod search;
 pub mod streaming;
+pub mod tasks;
 pub mod validation;
 pub mod web;
 
