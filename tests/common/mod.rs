@@ -1,12 +1,19 @@
 //! Common test utilities for integration tests
 
+#![allow(dead_code)] // helpers are shared across multiple test binaries
+
+use std::sync::Arc;
+
 use axum::Router;
+use loco_rs::controller::views::engines::TeraView;
 use master_patient_index::{
     api::rest::{AppState, create_router},
     config::Config,
     db::create_connection,
     matching::ProbabilisticMatcher,
+    models::{Gender, HumanName, NameUse, Patient},
     search::SearchEngine,
+    web::{self, WebState},
 };
 
 /// Create a test application state for integration tests
@@ -36,9 +43,48 @@ pub async fn create_test_router() -> Router {
     create_router(state)
 }
 
+/// Create a test router for the HTML web UI.
+///
+/// Builds a `WebState` from the same `AppState` used by the JSON API tests and
+/// loads Tera templates from `assets/views`. Tests run with the workspace as
+/// the working directory, so the relative path resolves correctly.
+pub async fn create_test_web_router() -> Router {
+    let state = create_test_app_state().await;
+    let views =
+        TeraView::from_custom_dir(&"assets/views").expect("Tera view init from assets/views");
+    let web_state = WebState {
+        patient_repository: state.patient_repository.clone(),
+        search_engine: state.search_engine.clone(),
+        matcher: state.matcher.clone(),
+        views: Arc::new(views),
+    };
+    web::router(web_state)
+}
+
 /// Create a unique test patient name to avoid conflicts
 pub fn unique_patient_name(suffix: &str) -> String {
     use chrono::Utc;
     let timestamp = Utc::now().timestamp_micros();
     format!("TestPatient{}_{}", suffix, timestamp)
+}
+
+/// Persist a patient via the repository so tests can hit pages like
+/// `/patients/{id}` or `/patients/{id}/edit`.
+pub async fn create_test_patient(state: &AppState, family_suffix: &str) -> Patient {
+    let family = unique_patient_name(family_suffix);
+    let patient = Patient::new(
+        HumanName {
+            use_type: Some(NameUse::Official),
+            family,
+            given: vec!["Web".to_string(), "Test".to_string()],
+            prefix: vec![],
+            suffix: vec![],
+        },
+        Gender::Female,
+    );
+    state
+        .patient_repository
+        .create(&patient)
+        .await
+        .expect("create test patient")
 }
