@@ -81,6 +81,11 @@ impl SearchEngine {
             .commit()
             .map_err(|e| crate::Error::Search(format!("Failed to commit: {}", e)))?;
 
+        // Reload the reader so the just-committed doc is immediately
+        // searchable. Without this, callers see stale results until
+        // Tantivy's reader picks up the commit on its own schedule.
+        self.index.reload()?;
+
         Ok(())
     }
 
@@ -131,6 +136,10 @@ impl SearchEngine {
         writer
             .commit()
             .map_err(|e| crate::Error::Search(format!("Failed to commit: {}", e)))?;
+
+        // Reload reader so new docs are searchable immediately (see
+        // index_patient for rationale).
+        self.index.reload()?;
 
         Ok(())
     }
@@ -268,6 +277,9 @@ impl SearchEngine {
             .commit()
             .map_err(|e| crate::Error::Search(format!("Failed to commit deletion: {}", e)))?;
 
+        // Reload reader so the deletion is reflected immediately.
+        self.index.reload()?;
+
         Ok(())
     }
 
@@ -334,7 +346,6 @@ mod tests {
 
         let patient = create_test_patient("Smith", "John", None);
         engine.index_patient(&patient).unwrap();
-        engine.reload().unwrap(); // Ensure reader sees new document
 
         let results = engine.search("Smith", 10).unwrap();
         assert_eq!(results.len(), 1);
@@ -348,7 +359,6 @@ mod tests {
 
         let patient = create_test_patient("Smith", "John", None);
         engine.index_patient(&patient).unwrap();
-        engine.reload().unwrap(); // Ensure reader sees new document
 
         // Fuzzy search with typo
         let results = engine.fuzzy_search("Smyth", 10).unwrap();
@@ -368,7 +378,6 @@ mod tests {
         ];
 
         engine.index_patients(&patients).unwrap();
-        engine.reload().unwrap(); // Ensure reader sees new documents
 
         let stats = engine.stats().unwrap();
         assert_eq!(stats.num_docs, 3);
@@ -383,14 +392,58 @@ mod tests {
         let patient_id = patient.id.to_string();
 
         engine.index_patient(&patient).unwrap();
-        engine.reload().unwrap(); // Ensure reader sees new document
         assert_eq!(engine.stats().unwrap().num_docs, 1);
 
         engine.delete_patient(&patient_id).unwrap();
-        engine.reload().unwrap(); // Ensure reader sees deletion
 
         let results = engine.search("Smith", 10).unwrap();
         assert_eq!(results.len(), 0);
+    }
+
+    /// Regression: writes auto-reload the reader so callers can search
+    /// immediately, without an explicit `reload()`.
+    #[test]
+    fn writes_are_immediately_visible() {
+        let temp_dir = TempDir::new().unwrap();
+        let engine = SearchEngine::new(temp_dir.path()).unwrap();
+
+        let patient = create_test_patient("Auto", "Reload", None);
+        engine.index_patient(&patient).unwrap();
+
+        let hits = engine.search("Auto", 10).unwrap();
+        assert!(
+            hits.iter().any(|h| h == &patient.id.to_string()),
+            "expected immediate visibility, got {hits:?}"
+        );
+
+        engine.delete_patient(&patient.id.to_string()).unwrap();
+        let hits_after_delete = engine.search("Auto", 10).unwrap();
+        assert!(
+            !hits_after_delete
+                .iter()
+                .any(|h| h == &patient.id.to_string()),
+            "expected immediate delete visibility, got {hits_after_delete:?}"
+        );
+    }
+
+    /// Regression: bulk indexing also makes docs immediately searchable.
+    #[test]
+    fn bulk_writes_are_immediately_visible() {
+        let temp_dir = TempDir::new().unwrap();
+        let engine = SearchEngine::new(temp_dir.path()).unwrap();
+
+        let patients = vec![
+            create_test_patient("BulkVisible", "Alice", None),
+            create_test_patient("BulkVisible", "Bob", None),
+        ];
+        engine.index_patients(&patients).unwrap();
+
+        let hits = engine.search("BulkVisible", 10).unwrap();
+        assert_eq!(
+            hits.len(),
+            2,
+            "expected 2 immediate bulk hits, got {hits:?}"
+        );
     }
 
     #[test]
@@ -401,7 +454,6 @@ mod tests {
         let dob = NaiveDate::from_ymd_opt(1980, 1, 15);
         let patient = create_test_patient("Smith", "John", dob);
         engine.index_patient(&patient).unwrap();
-        engine.reload().unwrap(); // Ensure reader sees new document
 
         let results = engine
             .search_by_name_and_year("Smith", Some(1980), 10)

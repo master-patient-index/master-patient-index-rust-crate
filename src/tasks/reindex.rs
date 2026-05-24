@@ -257,7 +257,6 @@ mod tests {
         let repo = StubRepo::new(patients);
         let (_dir, engine) = temp_engine();
         reindex_all(&repo, &engine, 100).await.unwrap();
-        engine.reload().unwrap();
 
         let hits = engine.search("Findme", 10).unwrap();
         assert!(
@@ -274,7 +273,6 @@ mod tests {
         let (_dir, engine) = temp_engine();
         reindex_all(&repo, &engine, 100).await.unwrap();
         reindex_all(&repo, &engine, 100).await.unwrap();
-        engine.reload().unwrap();
 
         let hits = engine.search("Dup", 10).unwrap();
         let matches: Vec<_> = hits
