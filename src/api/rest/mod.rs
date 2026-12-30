@@ -119,7 +119,10 @@ pub fn create_router(state: AppState) -> Router {
         .route("/patients/{id}/export", get(handlers::export_patient_data))
         .route("/patients/{id}/masked", get(handlers::get_patient_masked))
         // Audit
-        .route("/patients/{id}/audit", get(handlers::get_patient_audit_logs))
+        .route(
+            "/patients/{id}/audit",
+            get(handlers::get_patient_audit_logs),
+        )
         .route("/audit/recent", get(handlers::get_recent_audit_logs))
         .route("/audit/user", get(handlers::get_user_audit_logs))
         .with_state(state);
