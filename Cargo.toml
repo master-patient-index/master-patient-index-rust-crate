@@ -29,7 +29,7 @@ sea-orm = { version = "2.0", features = ["sqlx-postgres", "runtime-tokio-rustls"
 bigdecimal = { version = "0.4", features = ["serde"] }
 
 # Service support: configuration, CLI, middleware, health checks, tasks, templates
-axa = { version = "0.32", features = ["postgres-seaorm", "tera"] }
+axa = { version = "0.33", features = ["postgres-seaorm", "tera"] }
 
 # Search Engine
 tantivy = "0.27"

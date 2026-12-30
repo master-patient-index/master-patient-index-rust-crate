@@ -459,9 +459,9 @@ dependencies = [
 
 [[package]]
 name = "axa"
-version = "0.32.0"
+version = "0.33.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "954736673177ea6fd5caff61a65e2fb43af6b6131a60da25532b9ac1ccd3cc11"
+checksum = "25f2f4b023b3ae37f28d4315ff69ffa64487c499518c7cb08d68b383709a0db2"
 dependencies = [
  "async-trait",
  "axa-environment",
@@ -493,21 +493,22 @@ dependencies = [
 
 [[package]]
 name = "axa-environment"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d8a5bfb9f390b7e3f02c68eb1526403294a6e852994cd66fe01d3ceae2eedb7"
+checksum = "e73732df28ee3fc4cb9c77a33e6c646bf0bdeba7a5e87bc410eb2d16e11c50c6"
 
 [[package]]
 name = "axa-postgres-seaorm"
-version = "0.5.0"
+version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ef761a68f570049024c76230ae95e8ea319bd893ad85099e1c6cf25a2e420ad3"
+checksum = "2e08f3ae271929a5783445fe6c04547ce9c2917a68a738a8d4294721915f33a1"
 dependencies = [
  "cruet",
  "heck 0.5.0",
  "sea-orm",
  "sea-orm-migration",
  "sqlx",
+ "tokio",
 ]
 
 [[package]]
@@ -535,9 +536,9 @@ dependencies = [
 
 [[package]]
 name = "axa-transactional-outbox"
-version = "0.6.0"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ab073b9ca25e7bd28e100512abfbe2e5900cde1c81a22c9563b244eed128363"
+checksum = "a3bdbcb1e1d0fe1c9a32dd2c7c721e7fa2f37c5c87d50eb2244db3d0f0e56fd8"
 dependencies = [
  "sea-orm",
  "serde_json",

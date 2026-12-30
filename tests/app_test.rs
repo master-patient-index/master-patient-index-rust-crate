@@ -82,7 +82,11 @@ async fn an_unknown_path_still_has_the_security_headers() {
     let response = get("/nowhere").await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     assert!(response.headers().contains_key("x-request-id"));
-    assert!(response.headers().contains_key(header::X_CONTENT_TYPE_OPTIONS));
+    assert!(
+        response
+            .headers()
+            .contains_key(header::X_CONTENT_TYPE_OPTIONS)
+    );
 }
 
 #[tokio::test]
