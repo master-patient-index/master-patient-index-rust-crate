@@ -57,7 +57,6 @@ uuid = { version = "1.19", features = ["v4", "serde"] }
 chrono = { version = "0.4", features = ["serde"] }
 thiserror = "2.0"
 anyhow = "1.0"
-validator = { version = "0.19", features = ["derive"] }
 dotenvy = "0.15"
 async-trait = "0.1"
 

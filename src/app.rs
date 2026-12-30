@@ -29,7 +29,7 @@ use crate::streaming::{EventProducer, InMemoryEventPublisher};
 use crate::web;
 
 /// Empty migrator. Our SQL migrations live under `migrations/` and are run
-/// out-of-band via `sea-orm-cli migrate up`; the Loco migrator is not used.
+/// out-of-band with `psql`; the Loco migrator is not used.
 pub struct Migrator;
 
 #[async_trait]

@@ -89,6 +89,9 @@ impl PatientIndex {
     /// Create a new index at the given path
     pub fn create<P: AsRef<Path>>(index_path: P) -> Result<Self> {
         let schema_def = PatientIndexSchema::new();
+        std::fs::create_dir_all(&index_path).map_err(|e| {
+            crate::Error::Search(format!("Failed to create index directory: {}", e))
+        })?;
         let index = Index::create_in_dir(index_path, schema_def.schema.clone())
             .map_err(|e| crate::Error::Search(format!("Failed to create index: {}", e)))?;
 

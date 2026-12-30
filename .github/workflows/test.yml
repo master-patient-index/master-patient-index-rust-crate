@@ -79,9 +79,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libpq-dev postgresql-client
 
-      - name: Install SeaORM CLI
-        run: cargo install sea-orm-cli
-
       - name: Cache cargo registry
         uses: actions/cache@v3
         with:
@@ -96,12 +93,15 @@ jobs:
 
       - name: Run database migrations
         env:
-          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/master_patient_index_test
-        run: sea-orm-cli migrate up
+          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/mpi_test
+        run: |
+          for migration in migrations/*/up.sql; do
+            psql "$DATABASE_URL" --quiet --set ON_ERROR_STOP=1 --file "$migration"
+          done
 
       - name: Run integration tests
         env:
-          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/master_patient_index_test
+          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/mpi_test
           SEARCH_INDEX_PATH: /tmp/test_index
           MATCHING_THRESHOLD: 0.7
           RUST_LOG: info

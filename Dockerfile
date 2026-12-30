@@ -1,12 +1,14 @@
 # Multi-stage Dockerfile for Master Patient Index
 # Stage 1: Build stage with full Rust toolchain
-FROM rust:1.93-slim as builder
+FROM rust:1.101-slim-bookworm AS builder
 
 # Install build dependencies
 RUN apt-get update && apt-get install -y \
     pkg-config \
     libssl-dev \
     libpq-dev \
+    curl \
+    ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # Create app directory
@@ -17,6 +19,7 @@ COPY Cargo.toml Cargo.lock ./
 
 # Copy source code
 COPY src ./src
+COPY benches ./benches
 COPY migrations ./migrations
 
 # Build the application in release mode
@@ -30,6 +33,7 @@ RUN apt-get update && apt-get install -y \
     libpq5 \
     libssl3 \
     ca-certificates \
+    curl \
     && rm -rf /var/lib/apt/lists/*
 
 # Create app user for security (don't run as root)
@@ -44,7 +48,11 @@ USER mpi
 WORKDIR /app
 
 # Copy binary from builder stage
-COPY --from=builder /app/target/release/master_patient_index /app/master_patient_index-server
+COPY --from=builder /app/target/release/master-patient-index /app/master_patient_index-server
+
+# Templates and configuration read at run time
+COPY --chown=mpi:mpi assets ./assets
+COPY --chown=mpi:mpi config ./config
 
 # Copy migrations for runtime schema management
 COPY --chown=mpi:mpi migrations ./migrations
@@ -63,4 +71,4 @@ ENV SERVER_PORT=8080
 ENV SEARCH_INDEX_PATH=/app/data/search_index
 
 # Run the application
-CMD ["/app/master_patient_index-server"]
+CMD ["/app/master_patient_index-server", "start"]

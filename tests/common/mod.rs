@@ -36,6 +36,37 @@ pub async fn create_test_router() -> Router {
     create_router(state)
 }
 
+/// A request body for a new patient, with every field the API requires.
+pub fn patient_json(
+    family: &str,
+    given: &[&str],
+    birth_date: &str,
+    gender: &str,
+) -> serde_json::Value {
+    serde_json::json!({
+        "id": "00000000-0000-0000-0000-000000000000",
+        "identifiers": [],
+        "active": true,
+        "name": {
+            "use_type": "official",
+            "family": family,
+            "given": given,
+            "prefix": [],
+            "suffix": []
+        },
+        "additional_names": [],
+        "telecom": [],
+        "gender": gender,
+        "birth_date": birth_date,
+        "deceased": false,
+        "addresses": [],
+        "photo": [],
+        "links": [],
+        "created_at": "2026-01-01T00:00:00Z",
+        "updated_at": "2026-01-01T00:00:00Z"
+    })
+}
+
 /// Create a unique test patient name to avoid conflicts
 pub fn unique_patient_name(suffix: &str) -> String {
     use chrono::Utc;

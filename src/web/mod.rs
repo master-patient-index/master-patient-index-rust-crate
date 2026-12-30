@@ -14,6 +14,40 @@ use crate::search::SearchEngine;
 
 pub mod handlers;
 
+/// Shared services injected into web handlers.
+#[derive(Clone)]
+pub struct WebState {
+    pub patient_repository: Arc<dyn PatientRepository>,
+    pub search_engine: Arc<SearchEngine>,
+    pub matcher: Arc<dyn PatientMatcher>,
+    pub views: Arc<TeraView>,
+}
+
+/// Build the web (HTML) router.
+pub fn router(state: WebState) -> Router {
+    use axum::routing::{get, post};
+
+    Router::new()
+        .route("/", get(handlers::home))
+        .route("/patients", get(handlers::patients_index))
+        .route("/patients", post(handlers::patients_create))
+        .route("/patients/search", get(handlers::patients_search))
+        .route("/patients/new", get(handlers::patients_new))
+        .route("/patients/match", get(handlers::match_form))
+        .route("/patients/match", post(handlers::match_submit))
+        .route("/patients/merge", get(handlers::merge_form))
+        .route("/patients/merge", post(handlers::merge_submit))
+        .route("/patients/:id", get(handlers::patients_show))
+        .route("/patients/:id/edit", get(handlers::patients_edit))
+        .route("/patients/:id/edit", post(handlers::patients_update))
+        .route(
+            "/patients/:id/delete",
+            get(handlers::patients_delete_confirm),
+        )
+        .route("/patients/:id/delete", post(handlers::patients_delete))
+        .with_state(state)
+}
+
 #[cfg(test)]
 mod tests {
     use loco_rs::controller::views::ViewRenderer;
@@ -108,38 +142,4 @@ mod tests {
         assert!(delete.contains("Delete patient"));
         assert!(delete.contains("class=\"button danger\""));
     }
-}
-
-/// Shared services injected into web handlers.
-#[derive(Clone)]
-pub struct WebState {
-    pub patient_repository: Arc<dyn PatientRepository>,
-    pub search_engine: Arc<SearchEngine>,
-    pub matcher: Arc<dyn PatientMatcher>,
-    pub views: Arc<TeraView>,
-}
-
-/// Build the web (HTML) router.
-pub fn router(state: WebState) -> Router {
-    use axum::routing::{get, post};
-
-    Router::new()
-        .route("/", get(handlers::home))
-        .route("/patients", get(handlers::patients_index))
-        .route("/patients", post(handlers::patients_create))
-        .route("/patients/search", get(handlers::patients_search))
-        .route("/patients/new", get(handlers::patients_new))
-        .route("/patients/match", get(handlers::match_form))
-        .route("/patients/match", post(handlers::match_submit))
-        .route("/patients/merge", get(handlers::merge_form))
-        .route("/patients/merge", post(handlers::merge_submit))
-        .route("/patients/:id", get(handlers::patients_show))
-        .route("/patients/:id/edit", get(handlers::patients_edit))
-        .route("/patients/:id/edit", post(handlers::patients_update))
-        .route(
-            "/patients/:id/delete",
-            get(handlers::patients_delete_confirm),
-        )
-        .route("/patients/:id/delete", post(handlers::patients_delete))
-        .with_state(state)
 }

@@ -103,7 +103,98 @@ impl Config {
     /// Load configuration from environment variables
     pub fn from_env() -> crate::Result<Self> {
         dotenvy::dotenv().ok();
-        // TODO: Implement environment variable loading
-        Ok(Self::default())
+        Self::from_vars(|name| std::env::var(name).ok())
+    }
+
+    /// Defaults, replaced by each variable that `var` returns. A value that does
+    /// not parse is an error.
+    fn from_vars(var: impl Fn(&str) -> Option<String>) -> crate::Result<Self> {
+        fn set<T: std::str::FromStr>(
+            var: &impl Fn(&str) -> Option<String>,
+            name: &str,
+            field: &mut T,
+        ) -> crate::Result<()> {
+            if let Some(value) = var(name) {
+                *field = value
+                    .parse()
+                    .map_err(|_| crate::Error::Config(format!("{name} is not valid: {value:?}")))?;
+            }
+            Ok(())
+        }
+
+        let mut config = Self::default();
+        set(&var, "SERVER_HOST", &mut config.server.host)?;
+        set(&var, "SERVER_PORT", &mut config.server.port)?;
+        set(&var, "GRPC_PORT", &mut config.server.grpc_port)?;
+        set(&var, "DATABASE_URL", &mut config.database.url)?;
+        set(
+            &var,
+            "DATABASE_MAX_CONNECTIONS",
+            &mut config.database.max_connections,
+        )?;
+        set(
+            &var,
+            "DATABASE_MIN_CONNECTIONS",
+            &mut config.database.min_connections,
+        )?;
+        set(&var, "SEARCH_INDEX_PATH", &mut config.search.index_path)?;
+        set(
+            &var,
+            "SEARCH_CACHE_SIZE_MB",
+            &mut config.search.cache_size_mb,
+        )?;
+        set(
+            &var,
+            "MATCHING_THRESHOLD_SCORE",
+            &mut config.matching.threshold_score,
+        )?;
+        set(
+            &var,
+            "MATCHING_EXACT_MATCH_SCORE",
+            &mut config.matching.exact_match_score,
+        )?;
+        set(
+            &var,
+            "MATCHING_FUZZY_MATCH_SCORE",
+            &mut config.matching.fuzzy_match_score,
+        )?;
+        set(
+            &var,
+            "OTLP_SERVICE_NAME",
+            &mut config.observability.service_name,
+        )?;
+        set(
+            &var,
+            "OTLP_ENDPOINT",
+            &mut config.observability.otlp_endpoint,
+        )?;
+        set(&var, "LOG_LEVEL", &mut config.observability.log_level)?;
+        set(&var, "FLUVIO_BROKER_URL", &mut config.streaming.broker_url)?;
+        set(&var, "FLUVIO_TOPIC", &mut config.streaming.topic)?;
+        Ok(config)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Config;
+
+    #[test]
+    fn variables_replace_the_defaults() {
+        let config = Config::from_vars(|name| match name {
+            "DATABASE_URL" => Some("postgres://db/example".to_string()),
+            "SERVER_PORT" => Some("9000".to_string()),
+            _ => None,
+        })
+        .unwrap();
+        assert_eq!(config.database.url, "postgres://db/example");
+        assert_eq!(config.server.port, 9000);
+        assert_eq!(config.server.host, "0.0.0.0");
+    }
+
+    #[test]
+    fn a_value_that_does_not_parse_is_an_error() {
+        let result = Config::from_vars(|name| (name == "SERVER_PORT").then(|| "x".to_string()));
+        assert!(result.is_err());
     }
 }
