@@ -232,7 +232,7 @@ See [DEPLOY.md](DEPLOY.md) for comprehensive deployment instructions.
 | **Language**                     | Rust 1.93+ 2024 Edition              | Systems programming, performance, safety |
 | **Async Runtime**                | Tokio                                | Asynchronous I/O and concurrency         |
 | **Web Framework**                | Axum                                 | HTTP server and routing                  |
-| **Web Framework**                | Loco                                 | HTTP server and routing                  |
+| **Service Library**              | Axa                                  | Settings, middleware, health, tasks      |
 | **Web Templating**               | Tera                                 | HTTP server and routing                  |
 | **Web Page Server Interaction**  | HTMX                                 | JavaScript to extend AJAX in HTML        |
 | **Web Page Client Interaction**  | Alpine.js                            | JavaScript to extend UI/UX in HTML       |
@@ -441,6 +441,9 @@ Configuration via environment variables or `.env` file:
 | `DATABASE_MIN_CONNECTIONS` | Min connection pool size     | 2              | No       |
 | `SERVER_HOST`              | Server bind address          | 0.0.0.0        | No       |
 | `SERVER_PORT`              | HTTP server port             | 8080           | No       |
+| `APP_ENV`                  | `development`, `test`, or `production` | production in a release build | No |
+| `DB_ALLOW_INSECURE`        | Allow a production database without TLS | false | No |
+| `CORS_ALLOWED_ORIGINS`     | Browser origins that may call the API | none in production, `*` elsewhere | No |
 | `SEARCH_INDEX_PATH`        | Tantivy index directory      | ./search_index | No       |
 | `MATCHING_THRESHOLD`       | Match score threshold        | 0.7            | No       |
 | `MATCHING_NAME_WEIGHT`     | Name matching weight         | 0.4            | No       |
@@ -450,6 +453,20 @@ Configuration via environment variables or `.env` file:
 | `RUST_LOG`                 | Logging level                | info           | No       |
 
 See `.env.example` for complete configuration template.
+
+In production, `DATABASE_URL` must demand TLS (`sslmode=require` or stronger)
+unless `DB_ALLOW_INSECURE=true`.
+
+### Commands
+
+```bash
+cargo run -- start          # serve HTTP
+cargo run -- check          # validate the settings; connects to nothing
+cargo run -- task           # list tasks
+cargo run -- task reindex   # rebuild the search index
+```
+
+Health probes are at `/_health/live`, `/_health/ready`, and `/_health/startup`.
 
 ## Testing
 
@@ -670,7 +687,7 @@ Built with excellent Rust crates:
 - [Tokio](https://tokio.rs/) - Async runtime
 - [Axum](https://github.com/tokio-rs/axum) - Web framework
 - [SeaORM](https://www.sea-ql.org/SeaORM/) - Async ORM and query builder
-- [Loco](https://loco.rs/) - Full-stack web framework
+- [Axa](https://github.com/publicprojects-io/axa/) - Accessories library for Axum services
 - [Tera](https://keats.github.io/tera/) - Template engine
 - [OpenTelemetry](https://opentelemetry.io/) - Observability framework
 - [Tantivy](https://github.com/tantivy-search/tantivy) - Search engine

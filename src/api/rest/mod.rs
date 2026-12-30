@@ -2,9 +2,10 @@
 
 use axum::{
     Router,
+    http::{HeaderValue, header},
     routing::{delete, get, post, put},
 };
-use tower_http::cors::CorsLayer;
+use tower_http::set_header::SetResponseHeaderLayer;
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
 
@@ -94,6 +95,10 @@ use crate::Result;
 )]
 pub struct ApiDoc;
 
+/// What Swagger UI may load. Axa's production default allows nothing.
+const SWAGGER_CSP: &str = "default-src 'self'; style-src 'self' 'unsafe-inline'; \
+     img-src 'self' data:; frame-ancestors 'none'";
+
 /// Create the REST API router with application state
 pub fn create_router(state: AppState) -> Router {
     let api_routes = Router::new()
@@ -127,10 +132,17 @@ pub fn create_router(state: AppState) -> Router {
         .route("/audit/user", get(handlers::get_user_audit_logs))
         .with_state(state);
 
+    let swagger_ui: Router = SwaggerUi::new("/swagger-ui")
+        .url("/api-docs/openapi.json", ApiDoc::openapi())
+        .into();
+
+    // CORS is Axa's, set with `CORS_ALLOWED_ORIGINS`.
     Router::new()
         .nest("/api/v1", api_routes)
-        .merge(SwaggerUi::new("/swagger-ui").url("/api-docs/openapi.json", ApiDoc::openapi()))
-        .layer(CorsLayer::permissive())
+        .merge(swagger_ui.layer(SetResponseHeaderLayer::if_not_present(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static(SWAGGER_CSP),
+        )))
 }
 
 /// Start the REST API server

@@ -105,7 +105,7 @@ jobs:
           SEARCH_INDEX_PATH: /tmp/test_index
           MATCHING_THRESHOLD: 0.7
           RUST_LOG: info
-        run: cargo test --test api_integration_test --verbose
+        run: cargo test --test api_integration_test --test app_test --verbose
 
   test-summary:
     name: Test Summary

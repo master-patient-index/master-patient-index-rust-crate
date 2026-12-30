@@ -7,7 +7,6 @@ use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use chrono::{NaiveDate, Utc};
-use loco_rs::controller::views::ViewRenderer;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -19,7 +18,7 @@ use crate::models::{
 
 /// Render a template to an HTML response.
 fn render(state: &WebState, key: &str, ctx: Value) -> Response {
-    match state.views.render(key, ctx) {
+    match state.views.render(key, &ctx) {
         Ok(body) => Html(body).into_response(),
         Err(err) => {
             tracing::error!(template = key, ?err, "template render failed");
@@ -597,7 +596,7 @@ fn internal_error(state: &WebState, err: crate::Error) -> Response {
         .views
         .render(
             "pages/patients/index.html",
-            json!({
+            &json!({
                 "nav": "patients",
                 "patients": Vec::<Value>::new(),
                 "q": "",

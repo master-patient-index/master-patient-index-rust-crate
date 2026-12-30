@@ -1,24 +1,16 @@
-//! Loco application wiring.
-//!
-//! Implements [`Hooks`] to boot the app, register routes, and attach the
-//! existing Axum REST API plus the new HTML web UI via `after_routes`.
+//! Application wiring: settings, routes, tasks, and the command line, on Axa.
 
 use std::sync::Arc;
 
-use async_trait::async_trait;
-use axum::Router as AxumRouter;
-use loco_rs::{
-    Result as LocoResult,
-    app::{AppContext, Hooks},
-    bgworker::Queue,
-    boot::{BootResult, StartMode, create_app},
-    config::Config as LocoConfig,
-    controller::{AppRoutes, views::engines::TeraView},
-    environment::Environment,
-    errors::Error as LocoError,
+use axa::{
+    AppContext, Environment, Error as AppError, Result as AppResult,
+    cli::{Cli, Command},
+    config::{Config as ServiceConfig, Defaults},
+    routes::AppRoutes,
+    server,
     task::Tasks,
 };
-use sea_orm_migration::prelude::*;
+use axum::Router;
 
 use crate::api::rest::{AppState, create_router as create_api_router};
 use crate::config::Config as MpiConfig;
@@ -28,70 +20,115 @@ use crate::search::SearchEngine;
 use crate::streaming::{EventProducer, InMemoryEventPublisher};
 use crate::web;
 
-/// Empty migrator. Our SQL migrations live under `migrations/` and are run
-/// out-of-band with `psql`; the Loco migrator is not used.
-pub struct Migrator;
+/// Our own names for settings that Axa reads under other names.
+const ALIASES: &[(&str, &str)] = &[
+    ("DB_URL", "DATABASE_URL"),
+    ("DB_MAX_CONNECTIONS", "DATABASE_MAX_CONNECTIONS"),
+    ("DB_MIN_CONNECTIONS", "DATABASE_MIN_CONNECTIONS"),
+    ("BINDING", "SERVER_HOST"),
+    ("PORT", "SERVER_PORT"),
+];
 
-#[async_trait]
-impl MigratorTrait for Migrator {
-    fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![]
+/// Look up one of Axa's settings through `var`, falling back to this service's
+/// name for it.
+pub fn setting(name: &str, var: impl Fn(&str) -> Option<String>) -> Option<String> {
+    // Axa refuses a production boot that still sets `DATABASE_URL`, a name it
+    // no longer reads itself. Here it is read as `DB_URL`, so hide it.
+    if name == "DATABASE_URL" {
+        return None;
+    }
+    let own = var(name).filter(|value| !value.trim().is_empty());
+    // `DB_URL_FILE` names the database too, so it stops the fallback.
+    if own.is_some() || (name == "DB_URL" && var("DB_URL_FILE").is_some()) {
+        return own;
+    }
+    ALIASES
+        .iter()
+        .find(|(axa, _)| *axa == name)
+        .and_then(|(_, ours)| var(ours))
+}
+
+fn lookup(name: &str) -> Option<String> {
+    setting(name, |name| std::env::var(name).ok())
+}
+
+/// Axa's defaults for this service.
+pub fn defaults() -> Defaults {
+    Defaults {
+        database: "mpi",
+        port: 8080,
+        ..Defaults::default()
     }
 }
 
-/// The Loco application.
+/// The application.
 pub struct App;
 
-#[async_trait]
-impl Hooks for App {
-    fn app_name() -> &'static str {
-        "master-patient-index"
+impl App {
+    /// Connect to the database and build the context that routes and tasks share.
+    pub async fn context(environment: Environment, config: ServiceConfig) -> AppResult<AppContext> {
+        let db = axa::db::connect(&config.database).await?;
+        Ok(AppContext::new(environment, db, config))
     }
 
-    fn app_version() -> String {
-        env!("CARGO_PKG_VERSION").to_string()
-    }
-
-    async fn boot(
-        mode: StartMode,
-        environment: &Environment,
-        config: LocoConfig,
-    ) -> LocoResult<BootResult> {
-        create_app::<Self, Migrator>(mode, environment, config).await
-    }
-
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        // All HTTP routes are mounted via `after_routes` so they can share
-        // construction of the existing REST API state.
-        AppRoutes::with_default_routes()
-    }
-
-    async fn after_routes(router: AxumRouter, ctx: &AppContext) -> LocoResult<AxumRouter> {
+    /// Every route, the REST API and the web UI, inside Axa's middleware.
+    pub fn router(ctx: &AppContext) -> AppResult<Router> {
         let services = AppServices::build(ctx)?;
 
-        let api_state = services.api_state();
-        let api_router = create_api_router(api_state);
+        // Health probes: `/_health/live`, `/_health/ready`, `/_health/startup`.
+        let router = AppRoutes::with_default_routes()
+            .into_router(ctx.clone())
+            .merge(create_api_router(services.api_state()))
+            .merge(web::router(services.web_state()?));
 
-        let web_state = services.web_state()?;
-        let web_router = web::router(web_state);
-
-        Ok(router.merge(api_router).merge(web_router))
+        axa::middleware::apply(router, &ctx.config.http)
     }
 
-    async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> LocoResult<()> {
-        Ok(())
-    }
-
-    fn register_tasks(tasks: &mut Tasks) {
+    /// The tasks that `task <name>` can run.
+    pub fn tasks() -> Tasks {
+        let mut tasks = Tasks::default();
         tasks.register(crate::tasks::ReindexTask);
+        tasks
     }
 
-    async fn truncate(_ctx: &AppContext) -> LocoResult<()> {
-        Ok(())
-    }
+    /// Carry out one command line.
+    pub async fn run(cli: Cli) -> AppResult<()> {
+        let environment = cli.environment();
+        // `check` and `health` connect to nothing, so they work with the
+        // database down.
+        if let Some(answered) = axa::cli::answer_from(&cli, &environment, &defaults(), lookup).await
+        {
+            return answered;
+        }
+        match &cli.command {
+            Command::Db { .. } => {
+                return Err(AppError::string(
+                    "the schema is the SQL files under migrations/: apply them with psql",
+                ));
+            }
+            Command::Start { worker: true, .. } => {
+                return Err(AppError::string("this service has no background jobs"));
+            }
+            _ => {}
+        }
 
-    async fn seed(_ctx: &AppContext, _base: &std::path::Path) -> LocoResult<()> {
-        Ok(())
+        let config = cli.config_from_lookup(&environment, &defaults(), lookup)?;
+        axa::logger::init(env!("CARGO_CRATE_NAME"), &config.logger);
+        let ctx = Self::context(environment, config).await?;
+
+        match cli.command {
+            Command::Start { .. } => {
+                let router = Self::router(&ctx)?;
+                server::serve(router, &ctx.config.server).await
+            }
+            Command::Task { name, params } => {
+                Self::tasks()
+                    .run_or_list(name.as_deref(), &ctx, &params)
+                    .await
+            }
+            // Answered or refused above.
+            Command::Db { .. } | Command::Check | Command::Health { .. } => Ok(()),
+        }
     }
 }
 
@@ -107,13 +144,13 @@ struct AppServices {
 }
 
 impl AppServices {
-    fn build(ctx: &AppContext) -> LocoResult<Self> {
+    fn build(ctx: &AppContext) -> AppResult<Self> {
         let mpi_config = MpiConfig::from_env()
-            .map_err(|e| LocoError::string(&format!("config load failed: {e}")))?;
+            .map_err(|e| AppError::string(&format!("config load failed: {e}")))?;
 
         let search_engine = Arc::new(
             SearchEngine::new(&mpi_config.search.index_path)
-                .map_err(|e| LocoError::string(&format!("search engine init failed: {e}")))?,
+                .map_err(|e| AppError::string(&format!("search engine init failed: {e}")))?,
         );
 
         let matcher: Arc<dyn PatientMatcher> =
@@ -150,14 +187,64 @@ impl AppServices {
         }
     }
 
-    fn web_state(&self) -> LocoResult<web::WebState> {
-        let views = TeraView::build()
-            .map_err(|e| LocoError::string(&format!("Tera view init failed: {e}")))?;
+    fn web_state(&self) -> AppResult<web::WebState> {
+        let views = web::load_views()
+            .map_err(|e| AppError::string(&format!("Tera view init failed: {e}")))?;
         Ok(web::WebState {
             patient_repository: self.patient_repository.clone(),
             search_engine: self.search_engine.clone(),
             matcher: self.matcher.clone(),
             views: Arc::new(views),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axa::{Environment, config::Config as ServiceConfig};
+
+    use super::{defaults, setting};
+
+    fn config(environment: &Environment, vars: &[(&str, &str)]) -> axa::Result<ServiceConfig> {
+        ServiceConfig::from_lookup(environment, &defaults(), |name| {
+            setting(name, |name| {
+                vars.iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| (*value).to_string())
+            })
+        })
+    }
+
+    #[test]
+    fn the_names_this_service_has_always_read_still_work() {
+        let config = config(
+            &Environment::Production,
+            &[
+                ("DATABASE_URL", "postgres://u:p@db/mpi?sslmode=require"),
+                ("DATABASE_MAX_CONNECTIONS", "7"),
+                ("SERVER_HOST", "127.0.0.1"),
+                ("SERVER_PORT", "9000"),
+            ],
+        )
+        .unwrap();
+        assert_eq!(config.database.uri, "postgres://u:p@db/mpi?sslmode=require");
+        assert_eq!(config.database.max_connections, 7);
+        assert_eq!(config.server.binding, "127.0.0.1");
+        assert_eq!(config.server.port, 9000);
+    }
+
+    #[test]
+    fn the_axa_name_wins() {
+        let config = config(
+            &Environment::Development,
+            &[("PORT", "9001"), ("SERVER_PORT", "9000")],
+        )
+        .unwrap();
+        assert_eq!(config.server.port, 9001);
+    }
+
+    #[test]
+    fn production_refuses_to_guess_a_database() {
+        assert!(config(&Environment::Production, &[]).is_err());
     }
 }

@@ -204,6 +204,11 @@ DATABASE_MIN_CONNECTIONS=2
 ```bash
 SERVER_HOST=0.0.0.0
 SERVER_PORT=8080
+# The default in a release build. Production refuses a database URL that does
+# not demand TLS (sslmode=require or stronger), unless DB_ALLOW_INSECURE=true.
+APP_ENV=production
+# Browser origins that may call the API from elsewhere. None by default.
+# CORS_ALLOWED_ORIGINS=https://app.example.org
 ```
 
 #### Search Engine

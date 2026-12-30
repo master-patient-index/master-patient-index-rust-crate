@@ -50,9 +50,8 @@ WORKDIR /app
 # Copy binary from builder stage
 COPY --from=builder /app/target/release/master-patient-index /app/master_patient_index-server
 
-# Templates and configuration read at run time
+# Templates and static files read at run time
 COPY --chown=mpi:mpi assets ./assets
-COPY --chown=mpi:mpi config ./config
 
 # Copy migrations for runtime schema management
 COPY --chown=mpi:mpi migrations ./migrations
@@ -66,6 +65,9 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
 
 # Set environment defaults (can be overridden)
 ENV RUST_LOG=info
+# Production settings: `DATABASE_URL` is required, and must demand TLS unless
+# `DB_ALLOW_INSECURE=true`.
+ENV APP_ENV=production
 ENV SERVER_HOST=0.0.0.0
 ENV SERVER_PORT=8080
 ENV SEARCH_INDEX_PATH=/app/data/search_index

@@ -5,7 +5,6 @@
 use std::sync::Arc;
 
 use axum::Router;
-use loco_rs::controller::views::engines::TeraView;
 use master_patient_index::{
     api::rest::{AppState, create_router},
     config::Config,
@@ -81,8 +80,7 @@ pub fn patient_json(
 /// the working directory, so the relative path resolves correctly.
 pub async fn create_test_web_router() -> Router {
     let state = create_test_app_state().await;
-    let views = TeraView::from_custom_dir(&"assets/views", |_| Ok(()))
-        .expect("Tera view init from assets/views");
+    let views = web::load_views().expect("templates load from assets/views");
     let web_state = WebState {
         patient_repository: state.patient_repository.clone(),
         search_engine: state.search_engine.clone(),

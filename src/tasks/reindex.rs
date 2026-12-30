@@ -8,16 +8,14 @@
 //!
 //! Usage: `master-patient-index task reindex`
 //!
-//! Optional CLI vars:
-//!   - `page_size` (default 500)
+//! Optional argument:
+//!   - `page_size:<n>` (default 500)
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use loco_rs::{
-    Result as LocoResult,
-    app::AppContext,
-    errors::Error as LocoError,
+use axa::{
+    AppContext, Error as AppError, Result as AppResult,
     task::{Task, TaskInfo, Vars},
 };
 
@@ -77,7 +75,7 @@ pub async fn reindex_all(
 
 const DEFAULT_PAGE_SIZE: u64 = 500;
 
-/// Loco task that rebuilds the search index against the live DB.
+/// Task that rebuilds the search index against the live DB.
 pub struct ReindexTask;
 
 #[async_trait]
@@ -90,7 +88,7 @@ impl Task for ReindexTask {
         }
     }
 
-    async fn run(&self, ctx: &AppContext, vars: &Vars) -> LocoResult<()> {
+    async fn run(&self, ctx: &AppContext, vars: &Vars) -> AppResult<()> {
         let page_size = vars
             .cli_arg("page_size")
             .ok()
@@ -99,18 +97,18 @@ impl Task for ReindexTask {
             .unwrap_or(DEFAULT_PAGE_SIZE);
 
         let mpi_config = MpiConfig::from_env()
-            .map_err(|e| LocoError::string(&format!("config load failed: {e}")))?;
+            .map_err(|e| AppError::string(&format!("config load failed: {e}")))?;
 
         let repository: Arc<dyn PatientRepository> =
             Arc::new(SeaOrmPatientRepository::new(ctx.db.clone()));
 
         let search_engine = SearchEngine::new(&mpi_config.search.index_path)
-            .map_err(|e| LocoError::string(&format!("search engine init failed: {e}")))?;
+            .map_err(|e| AppError::string(&format!("search engine init failed: {e}")))?;
 
         tracing::info!(page_size, "reindex starting");
         let stats = reindex_all(repository.as_ref(), &search_engine, page_size)
             .await
-            .map_err(|e| LocoError::string(&format!("reindex failed: {e}")))?;
+            .map_err(|e| AppError::string(&format!("reindex failed: {e}")))?;
         tracing::info!(
             indexed = stats.indexed,
             pages = stats.pages,

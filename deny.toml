@@ -10,15 +10,9 @@ yanked = "deny"
 # Add an advisory here only with a reason, and remove it when it no longer applies.
 ignore = [
     # chrono is unmaintained (not a vulnerability). It is in the production build:
-    # loco-rs, sea-orm and sqlx use it, and so does our own code. Moving our code
-    # off chrono would not remove it while loco-rs depends on it. Remove this when
-    # loco-rs drops chrono (or we drop loco-rs) and our code has moved too.
-    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; required by loco-rs, and used directly with sea-orm" },
-    # unsafe-libyaml is unmaintained (not a vulnerability). It comes in only through
-    # loco-rs -> serde_yaml_ng, which reads operator files (configuration, seeds),
-    # not patient requests. Remove this when loco-rs moves to another
-    # YAML parser.
-    { id = "RUSTSEC-2024-0449", reason = "unsafe-libyaml unmaintained; only through loco-rs -> serde_yaml_ng" },
+    # sea-orm and sqlx use it, and so does our own code. Remove this when
+    # sea-orm and sqlx can do without chrono and our code has moved too.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; used directly with sea-orm and sqlx" },
 ]
 
 [licenses]

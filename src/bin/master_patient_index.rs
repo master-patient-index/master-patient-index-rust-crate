@@ -1,14 +1,21 @@
-//! Binary entry point — runs the Loco CLI for the MPI app.
+//! Binary entry point for the MPI service.
 //!
 //! Common commands:
-//!   master-patient-index start            # serve HTTP
-//!   master-patient-index doctor           # diagnose config
-//!   master-patient-index routes           # list routes
+//!   master-patient-index start          # serve HTTP
+//!   master-patient-index check          # validate the settings
+//!   master-patient-index task           # list tasks
+//!   master-patient-index task reindex   # rebuild the search index
 
-use loco_rs::cli;
-use master_patient_index::app::{App, Migrator};
+use master_patient_index::app::App;
 
 #[tokio::main]
-async fn main() -> loco_rs::Result<()> {
-    cli::main::<App, Migrator>().await
+async fn main() -> axa::Result<()> {
+    // Before anything reads a setting, so that `.env` applies to all of them.
+    dotenvy::dotenv().ok();
+    App::run(axa::cli::parse(
+        env!("CARGO_PKG_NAME"),
+        env!("CARGO_PKG_VERSION"),
+        env!("CARGO_PKG_DESCRIPTION"),
+    ))
+    .await
 }

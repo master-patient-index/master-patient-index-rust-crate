@@ -6,7 +6,7 @@ Application:
 - Programming language: Rust 1.93+ 2024 Edition <https://rust-lang.org/>
 - Asynchronous runtime: Tokio <https://docs.rs/tokio/latest/tokio/>
 - Web framework: Axum <https://docs.rs/axum/latest/axum/>
-- Full-stack framework: Loco <https://docs.rs/loco-rs/latest/loco_rs/>
+- Service library for Axum: Axa <https://docs.rs/axa/latest/axa/>
 - Templating: Tera <https://docs.rs/tera/latest/tera/>
 - Search engine: Tantivy <https://docs.rs/tantivy/latest/tantivy/>
 - Observability: OpenTelemetry logs metrics traces <https://docs.rs/opentelemetry/latest/opentelemetry/>

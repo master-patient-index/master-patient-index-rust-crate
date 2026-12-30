@@ -1,12 +1,15 @@
 //! HTML web UI: Tera templates + HTMX + Lily Design System
 //!
 //! Renders patient management pages alongside the JSON REST API. Mounted by
-//! the Loco `Hooks::after_routes` callback in [`crate::app`].
+//! [`crate::app::App::router`].
 
 use std::sync::Arc;
 
+use axa::tera::{Error as TemplateError, Templates};
 use axum::Router;
-use loco_rs::controller::views::engines::TeraView;
+use axum::http::{HeaderValue, header};
+use tower_http::services::{ServeDir, ServeFile};
+use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::db::PatientRepository;
 use crate::matching::PatientMatcher;
@@ -14,13 +17,23 @@ use crate::search::SearchEngine;
 
 pub mod handlers;
 
+/// What the pages may load: this server's own files, and the inline `style`
+/// attributes the templates use. Axa's production default allows nothing.
+pub const PAGE_CSP: &str = "default-src 'self'; style-src 'self' 'unsafe-inline'; \
+     object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
+/// Load the page templates, relative to the working directory.
+pub fn load_views() -> Result<Templates, TemplateError> {
+    Templates::from_glob("assets/views/**/*.html")
+}
+
 /// Shared services injected into web handlers.
 #[derive(Clone)]
 pub struct WebState {
     pub patient_repository: Arc<dyn PatientRepository>,
     pub search_engine: Arc<SearchEngine>,
     pub matcher: Arc<dyn PatientMatcher>,
-    pub views: Arc<TeraView>,
+    pub views: Arc<Templates>,
 }
 
 /// Build the web (HTML) router.
@@ -45,25 +58,31 @@ pub fn router(state: WebState) -> Router {
             get(handlers::patients_delete_confirm),
         )
         .route("/patients/{id}/delete", post(handlers::patients_delete))
+        .nest_service(
+            "/static",
+            ServeDir::new("assets/static")
+                .not_found_service(ServeFile::new("assets/static/404.html")),
+        )
+        .layer(SetResponseHeaderLayer::if_not_present(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static(PAGE_CSP),
+        ))
         .with_state(state)
 }
 
 #[cfg(test)]
 mod tests {
-    use loco_rs::controller::views::ViewRenderer;
-    use loco_rs::controller::views::engines::TeraView;
     use serde_json::json;
 
     /// All Tera templates load and render without referencing undefined identifiers.
     #[test]
     fn templates_render() {
-        let views =
-            TeraView::from_custom_dir(&"assets/views", |_| Ok(())).expect("view engine builds");
+        let views = super::load_views().expect("view engine builds");
 
         let home = views
             .render(
                 "pages/home.html",
-                json!({"nav": "home", "stats": {"total": 0, "active": 0, "review_queue": 0}}),
+                &json!({"nav": "home", "stats": {"total": 0, "active": 0, "review_queue": 0}}),
             )
             .expect("home renders");
         assert!(home.contains("Master Patient Index"));
@@ -72,7 +91,7 @@ mod tests {
         let list = views
             .render(
                 "pages/patients/index.html",
-                json!({"nav": "patients", "patients": empty_rows, "q": ""}),
+                &json!({"nav": "patients", "patients": empty_rows, "q": ""}),
             )
             .expect("patients/index renders");
         assert!(list.contains("Patients"));
@@ -81,7 +100,7 @@ mod tests {
         let new_form = views
             .render(
                 "pages/patients/new.html",
-                json!({"nav": "patients", "form": {}}),
+                &json!({"nav": "patients", "form": {}}),
             )
             .expect("patients/new renders");
         assert!(new_form.contains("Register"));
@@ -90,7 +109,7 @@ mod tests {
         let match_form = views
             .render(
                 "pages/patients/match.html",
-                json!({"nav": "match", "form": {}}),
+                &json!({"nav": "match", "form": {}}),
             )
             .expect("patients/match renders");
         assert!(match_form.contains("Find a match"));
@@ -98,7 +117,7 @@ mod tests {
         let merge_form = views
             .render(
                 "pages/patients/merge.html",
-                json!({"nav": "merge", "form": {}}),
+                &json!({"nav": "merge", "form": {}}),
             )
             .expect("patients/merge renders");
         assert!(merge_form.contains("Merge"));
@@ -119,7 +138,7 @@ mod tests {
         let show = views
             .render(
                 "pages/patients/show.html",
-                json!({"nav": "patients", "patient": patient}),
+                &json!({"nav": "patients", "patient": patient}),
             )
             .expect("patients/show renders");
         assert!(show.contains("Smith"));
@@ -128,7 +147,7 @@ mod tests {
         let edit = views
             .render(
                 "pages/patients/edit.html",
-                json!({"nav": "patients", "patient": patient}),
+                &json!({"nav": "patients", "patient": patient}),
             )
             .expect("patients/edit renders");
         assert!(edit.contains("Edit patient"));
@@ -137,7 +156,7 @@ mod tests {
         let delete = views
             .render(
                 "pages/patients/delete.html",
-                json!({"nav": "patients", "patient": patient}),
+                &json!({"nav": "patients", "patient": patient}),
             )
             .expect("patients/delete renders");
         assert!(delete.contains("Delete patient"));

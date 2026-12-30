@@ -34,6 +34,10 @@ services:
       postgres:
         condition: service_healthy
     environment:
+      # This stack is for local use: its Postgres has no TLS, which production
+      # refuses.
+      APP_ENV: ${APP_ENV:-development}
+
       # Database configuration
       DATABASE_URL: postgresql://${POSTGRES_USER:-mpi_user}:${POSTGRES_PASSWORD:-mpi_password}@postgres:5432/${POSTGRES_DB:-mpi}
       DATABASE_MAX_CONNECTIONS: ${DATABASE_MAX_CONNECTIONS:-10}
