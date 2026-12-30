@@ -1,9 +1,7 @@
-version: '3.8'
-
 services:
   # PostgreSQL database
   postgres:
-    image: postgres:18-alpine
+    image: docker.io/library/postgres:18-alpine
     container_name: mpi-postgres
     restart: unless-stopped
     environment:
@@ -27,7 +25,7 @@ services:
   mpi-server:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: Containerfile
     container_name: mpi-server
     restart: unless-stopped
     depends_on:
@@ -75,7 +73,7 @@ services:
 
   # pgAdmin for database management (optional)
   pgadmin:
-    image: dpage/pgadmin4:latest
+    image: docker.io/dpage/pgadmin4:latest
     container_name: mpi-pgadmin
     restart: unless-stopped
     environment:

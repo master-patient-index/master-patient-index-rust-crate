@@ -16,7 +16,7 @@
 | **Observability**    | OpenTelemetry                              | Distributed tracing, metrics, logs       |
 | **String Matching**  | strsim, fuzzy-matcher                      | Jaro-Winkler, Levenshtein               |
 | **Geo**              | geo, haversine                             | Coordinate distance calculations         |
-| **Containerization** | Docker                                     | Deployment packaging                     |
+| **Containerization** | Podman                                     | Deployment packaging                     |
 | **gRPC**             | Tonic, Prost                               | High-performance RPC framework           |
 | **Utilities**        | uuid, chrono, dotenvy                      | UUID generation, timestamps, env config  |
 | **Error Handling**   | thiserror, anyhow                          | Typed and contextual error handling      |

@@ -1,6 +1,6 @@
 # Master Patient Index - Deployment Guide
 
-This guide covers deploying the Master Patient Index (MPI) system using Docker and Docker Compose.
+This guide covers deploying the Master Patient Index (MPI) system using Podman and Podman Compose.
 
 ## Table of Contents
 
@@ -17,14 +17,14 @@ This guide covers deploying the Master Patient Index (MPI) system using Docker a
 
 ### Required Software
 
-- **Docker**: Version 20.10 or later
-- **Docker Compose**: Version 2.0 or later
+- **Podman**: Version 4.6 or later, rootless
+- **podman-compose**: Version 1.1 or later
 
 ### Verify Installation
 
 ```bash
-docker --version
-docker-compose --version
+podman --version
+podman-compose --version
 ```
 
 ## Quick Start (Development)
@@ -50,26 +50,23 @@ nano .env
 
 ```bash
 # Build the MPI server image
-docker-compose build
+podman-compose build
 
 # Start all services (PostgreSQL + MPI Server)
-docker-compose up -d
+podman-compose up -d
 
 # View logs
-docker-compose logs -f mpi-server
+podman-compose logs -f mpi-server
 ```
 
 ### 4. Run Database Migrations
 
+The schema is the SQL files under `migrations/`. From the project directory:
+
 ```bash
-# Access the MPI server container
-docker-compose exec mpi-server bash
-
-# Inside the container, run migrations
-sea-orm-cli migrate up --database-url=$DATABASE_URL
-
-# Exit the container
-exit
+for f in migrations/*/up.sql; do
+  podman-compose exec -T postgres psql -U mpi_user -d mpi -v ON_ERROR_STOP=1 < "$f"
+done
 ```
 
 ### 5. Verify Deployment
@@ -94,7 +91,7 @@ curl http://localhost:8080/api/health
 
 To enable pgAdmin:
 ```bash
-docker-compose --profile tools up -d
+podman-compose --profile tools up -d
 ```
 
 ## Production Deployment
@@ -118,20 +115,20 @@ nano .env.production
 
 ```bash
 # Build with production optimizations
-docker build -t mpi-server:latest .
+podman build --format docker -t mpi-server:latest .
 
 # Tag for registry
-docker tag mpi-server:latest your-registry.com/master_patient_index-server:v1.0.0
+podman tag mpi-server:latest your-registry.com/master_patient_index-server:v1.0.0
 ```
 
 ### 3. Push to Container Registry
 
 ```bash
 # Login to your container registry
-docker login your-registry.com
+podman login your-registry.com
 
 # Push image
-docker push your-registry.com/master_patient_index-server:v1.0.0
+podman push your-registry.com/master_patient_index-server:v1.0.0
 ```
 
 ### 4. Deploy to Production Server
@@ -141,10 +138,10 @@ docker push your-registry.com/master_patient_index-server:v1.0.0
 ssh production-server
 
 # Pull latest image
-docker pull your-registry.com/master_patient_index-server:v1.0.0
+podman pull your-registry.com/master_patient_index-server:v1.0.0
 
 # Start with production compose file
-docker-compose -f docker-compose.production.yml up -d
+podman-compose -f podman-compose.production.yml up -d
 ```
 
 ### 5. Production Checklist
@@ -162,17 +159,18 @@ docker-compose -f docker-compose.production.yml up -d
 
 ## Testing Deployment
 
-Run the full test suite using Docker Compose:
+Run the full test suite using Podman Compose:
 
 ```bash
 # Build test image and run tests
-docker-compose -f docker-compose.test.yml up --build
+podman-compose -f podman-compose.test.yml up --build \
+  --abort-on-container-exit --exit-code-from test-runner
 
 # View test results
-docker-compose -f docker-compose.test.yml logs test-runner
+podman-compose -f podman-compose.test.yml logs test-runner
 
 # Clean up test containers
-docker-compose -f docker-compose.test.yml down -v
+podman-compose -f podman-compose.test.yml down -v
 ```
 
 ### Expected Test Output
@@ -234,14 +232,14 @@ RUST_LOG=info
 RUST_BACKTRACE=0
 ```
 
-### Docker Compose Profiles
+### Podman Compose Profiles
 
 #### Default Profile
 
 Starts only essential services (PostgreSQL + MPI Server):
 
 ```bash
-docker-compose up -d
+podman-compose up -d
 ```
 
 #### Tools Profile
@@ -249,54 +247,35 @@ docker-compose up -d
 Includes pgAdmin for database management:
 
 ```bash
-docker-compose --profile tools up -d
+podman-compose --profile tools up -d
 ```
 
 ## Database Migrations
 
+The schema is the SQL files under `migrations/`, one directory per change with an
+`up.sql` and a `down.sql`. Apply them in order with `psql`.
+
 ### Running Migrations
 
-#### Method 1: Inside Container
+Against the database in the Compose stack:
 
 ```bash
-docker-compose exec mpi-server bash
-sea-orm-cli migrate up
-exit
+for f in migrations/*/up.sql; do
+  podman-compose exec -T postgres psql -U mpi_user -d mpi -v ON_ERROR_STOP=1 < "$f"
+done
 ```
 
-#### Method 2: Init Container (Recommended for Production)
+Against any other database:
 
-Add to `docker-compose.yml`:
-
-```yaml
-  mpi-migrations:
-    image: mpi-server:latest
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: ${DATABASE_URL}
-    command: sea-orm-cli migrate up
-    networks:
-      - mpi-network
-```
-
-Then:
 ```bash
-docker-compose up mpi-migrations
+for f in migrations/*/up.sql; do
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --file "$f"
+done
 ```
 
 ### Creating New Migrations
 
-```bash
-# Inside development environment
-sea-orm-cli migrate generate add_new_feature
-
-# Edit up.sql and down.sql
-# Test migration
-sea-orm-cli migrate up
-sea-orm-cli migrate refresh
-```
+Add `migrations/<timestamp>_<name>/` with an `up.sql` and a `down.sql`.
 
 ## Monitoring
 
@@ -308,33 +287,33 @@ The MPI server includes a health check endpoint:
 curl http://localhost:8080/api/health
 ```
 
-### Docker Health Checks
+### Podman Health Checks
 
-Health checks are configured in `docker-compose.yml`:
+Health checks are configured in `podman-compose.yml`:
 
 ```bash
 # View container health status
-docker-compose ps
+podman-compose ps
 
 # View health check logs
-docker inspect mpi-server --format='{{json .State.Health}}'
+podman inspect mpi-server --format='{{json .State.Health}}'
 ```
 
 ### Logs
 
 ```bash
 # View all logs
-docker-compose logs
+podman-compose logs
 
 # Follow logs
-docker-compose logs -f
+podman-compose logs -f
 
 # View specific service logs
-docker-compose logs mpi-server
-docker-compose logs postgres
+podman-compose logs mpi-server
+podman-compose logs postgres
 
 # View last 100 lines
-docker-compose logs --tail=100 mpi-server
+podman-compose logs --tail=100 mpi-server
 ```
 
 ### Metrics
@@ -345,10 +324,10 @@ TODO: Implement Prometheus metrics endpoint
 
 ```bash
 # View resource usage
-docker stats
+podman stats
 
 # View resource usage for specific container
-docker stats mpi-server
+podman stats mpi-server
 ```
 
 ## Troubleshooting
@@ -357,7 +336,7 @@ docker stats mpi-server
 
 **Check logs**:
 ```bash
-docker-compose logs mpi-server
+podman-compose logs mpi-server
 ```
 
 **Common issues**:
@@ -369,7 +348,7 @@ docker-compose logs mpi-server
 
 **Test database connectivity**:
 ```bash
-docker-compose exec postgres psql -U mpi_user -d mpi -c "SELECT 1;"
+podman-compose exec postgres psql -U mpi_user -d mpi -c "SELECT 1;"
 ```
 
 **Common issues**:
@@ -381,24 +360,26 @@ docker-compose exec postgres psql -U mpi_user -d mpi -c "SELECT 1;"
 
 **Reset database** (CAUTION: Destroys all data):
 ```bash
-docker-compose down -v
-docker-compose up -d postgres
+podman-compose down -v
+podman-compose up -d postgres
 # Wait for PostgreSQL to be ready
-docker-compose exec postgres psql -U mpi_user -d mpi
+podman-compose exec postgres psql -U mpi_user -d mpi
 # Inside psql:
 DROP SCHEMA public CASCADE;
 CREATE SCHEMA public;
 \q
 # Run migrations
-docker-compose exec mpi-server sea-orm-cli migrate up
+for f in migrations/*/up.sql; do
+  podman-compose exec -T postgres psql -U mpi_user -d mpi -v ON_ERROR_STOP=1 < "$f"
+done
 ```
 
 ### Search Index Issues
 
 **Reset search index**:
 ```bash
-docker-compose exec mpi-server rm -rf /app/data/search_index/*
-docker-compose restart mpi-server
+podman-compose exec mpi-server rm -rf /app/data/search_index/*
+podman-compose restart mpi-server
 ```
 
 ### High Memory Usage
@@ -410,9 +391,9 @@ DATABASE_MAX_CONNECTIONS=5
 DATABASE_MIN_CONNECTIONS=1
 ```
 
-**Set Docker memory limits**:
+**Set Podman memory limits**:
 ```yaml
-# In docker-compose.yml
+# In podman-compose.yml
 services:
   mpi-server:
     deploy:
@@ -437,21 +418,21 @@ PGADMIN_PORT=5051
 
 ```bash
 # Create backup
-docker-compose exec postgres pg_dump -U mpi_user mpi > backup-$(date +%Y%m%d).sql
+podman-compose exec postgres pg_dump -U mpi_user mpi > backup-$(date +%Y%m%d).sql
 
 # Restore from backup
-docker-compose exec -T postgres psql -U mpi_user mpi < backup-20231228.sql
+podman-compose exec -T postgres psql -U mpi_user mpi < backup-20231228.sql
 ```
 
 ### Search Index Backup
 
 ```bash
 # Backup search index
-docker cp mpi-server:/app/data/search_index ./search_index_backup
+podman cp mpi-server:/app/data/search_index ./search_index_backup
 
 # Restore search index
-docker cp ./search_index_backup mpi-server:/app/data/search_index
-docker-compose restart mpi-server
+podman cp ./search_index_backup mpi-server:/app/data/search_index
+podman-compose restart mpi-server
 ```
 
 ## Security Best Practices
@@ -459,8 +440,8 @@ docker-compose restart mpi-server
 1. **Use Strong Passwords**: Generate cryptographically strong passwords
 2. **Enable SSL**: Use SSL for database connections in production
 3. **Limit Network Exposure**: Only expose necessary ports
-4. **Regular Updates**: Keep Docker images and dependencies updated
-5. **Secrets Management**: Use Docker secrets or environment variable injection
+4. **Regular Updates**: Keep Podman images and dependencies updated
+5. **Secrets Management**: Use Podman secrets or environment variable injection
 6. **Run as Non-Root**: Container runs as `mpi` user (UID 1000)
 7. **Resource Limits**: Set memory and CPU limits in production
 8. **Log Management**: Rotate logs and avoid logging sensitive data
@@ -510,7 +491,7 @@ For high-availability deployments:
 
 Example:
 ```bash
-docker-compose up -d --scale mpi-server=3
+podman-compose up -d --scale mpi-server=3
 ```
 
 ### Vertical Scaling

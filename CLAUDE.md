@@ -9,7 +9,7 @@ centralized registry of patient identities across healthcare providers.
 
 - [Features](#features)
 - [Quick Start](#quick-start)
-- [Docker Deployment](#docker-deployment)
+- [Podman Deployment](#podman-deployment)
 - [Technology Stack](#technology-stack)
 - [Architecture](#architecture)
 - [Development](#development)
@@ -80,7 +80,7 @@ centralized registry of patient identities across healthcare providers.
 
 ## Quick Start
 
-### Option 1: Docker (Recommended)
+### Option 1: Podman (Recommended)
 
 ```bash
 # Clone repository
@@ -91,10 +91,10 @@ cd master-patient-index-rust-crate
 cp .env.example .env
 
 # Start all services (PostgreSQL + MPI)
-docker-compose up -d
+podman-compose up -d
 
 # View logs
-docker-compose logs -f mpi-server
+podman-compose logs -f mpi-server
 
 # Access the API
 curl http://localhost:8080/api/health
@@ -106,7 +106,7 @@ curl http://localhost:8080/api/health
 - **Swagger UI**: http://localhost:8080/swagger-ui
 - **pgAdmin** (optional): http://localhost:5050
   ```bash
-  docker-compose --profile tools up -d
+  podman-compose --profile tools up -d
   ```
 
 See [DEPLOY.md](DEPLOY.md) for complete deployment guide.
@@ -117,7 +117,7 @@ See [DEPLOY.md](DEPLOY.md) for complete deployment guide.
 
 - Rust 1.93+ ([Install Rust](https://rustup.rs/))
 - PostgreSQL 18+
-- SeaORM CLI: `cargo install sea-orm-cli`
+- The `psql` client
 
 ```bash
 # Clone repository
@@ -130,7 +130,9 @@ cp .env.example .env
 # Edit .env and set DATABASE_URL
 
 # Run migrations
-sea-orm-cli migrate up
+for f in migrations/*/up.sql; do
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --file "$f"
+done
 
 # Build and run
 cargo build --release
@@ -217,10 +219,10 @@ master-patient-index-rust-crate/
 │   └── lib.rs             # Library root
 ├── migrations/            # Database migrations
 ├── tests/                 # Integration tests
-├── Dockerfile             # Production container
-├── Dockerfile.test        # Test container
-├── docker-compose.yml     # Development environment
-├── docker-compose.test.yml # Test environment
+├── Containerfile             # Production container
+├── Containerfile.test        # Test container
+├── podman-compose.yml     # Development environment
+├── podman-compose.test.yml # Test environment
 ├── DEPLOY.md             # Deployment guide
 └── README.md             # Project documentation
 ```
@@ -254,10 +256,9 @@ cargo test --lib             # Run unit tests
 ### Database Migrations
 
 ```bash
-sea-orm-cli migrate generate migration_name
-sea-orm-cli migrate up
-sea-orm-cli migrate down
-sea-orm-cli migrate status
+for f in migrations/*/up.sql; do
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --file "$f"
+done
 ```
 
 ## API Documentation
@@ -371,7 +372,7 @@ cargo test --lib -- --nocapture               # With output
 
 ```bash
 cargo test --test api_integration_test        # All integration tests
-docker-compose -f docker-compose.test.yml up  # Run with Docker
+podman-compose -f podman-compose.test.yml up  # Run with Podman
 ```
 
 ### Test Coverage
@@ -399,9 +400,9 @@ docker-compose -f docker-compose.test.yml up  # Run with Docker
 See [DEPLOY.md](DEPLOY.md) for comprehensive deployment guide.
 
 ```bash
-docker-compose up -d                                    # Development
-docker-compose -f docker-compose.test.yml up            # Testing
-docker build -t mpi-server:v1.0.0 . && docker run ...  # Production
+podman-compose up -d                                    # Development
+podman-compose -f podman-compose.test.yml up            # Testing
+podman build --format docker -t mpi-server:v1.0.0 . && podman run ...  # Production
 ```
 
 ## Security & Compliance
@@ -410,7 +411,7 @@ docker build -t mpi-server:v1.0.0 . && docker run ...  # Production
 
 - Audit Logging: Complete audit trail for HIPAA compliance
 - Soft Delete: Patient records never truly deleted
-- Non-Root Containers: Docker containers run as non-root user
+- Non-Root Containers: Podman containers run as non-root user
 - Environment-Based Secrets: No secrets in code or images
 - CORS Configuration: Configurable cross-origin policies
 - Data Masking: Sensitive fields (SSN, tax ID, passport, phone) masked on demand
@@ -443,7 +444,7 @@ This project was developed in 14 comprehensive phases:
 3. **Phase 8**: Event Streaming & Audit Logging
 4. **Phase 9**: REST API Implementation
 5. **Phase 10**: Integration Testing
-6. **Phase 11**: Docker & Deployment
+6. **Phase 11**: Podman & Deployment
 7. **Phase 12**: Documentation
 8. **Phase 13**: Advanced MPI Features (duplicate detection, merging, deduplication, validation, privacy, emergency contacts, identity documents, phonetic matching)
 9. **Phase 14**: Compilation Fixes, Test Expansion & Documentation Update (99 unit tests, 3 benchmark suites, comprehensive AGENTS docs)

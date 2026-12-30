@@ -1,0 +1,56 @@
+# The whole test suite against a throwaway Postgres:
+#   podman-compose -f podman-compose.test.yml up --build \
+#     --abort-on-container-exit --exit-code-from test-runner
+services:
+  # PostgreSQL test database
+  postgres-test:
+    image: docker.io/library/postgres:18-alpine
+    container_name: mpi-postgres-test
+    environment:
+      POSTGRES_DB: mpi_test
+      POSTGRES_USER: test_user
+      POSTGRES_PASSWORD: test_password
+    ports:
+      - "127.0.0.1:${MPI_TEST_DB_PORT:-5433}:5432"
+    healthcheck:
+      # Over TCP: the server that initialises the database listens on a socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U test_user -d mpi_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - mpi-test-network
+    tmpfs:
+      - /var/lib/postgresql # Use tmpfs for faster tests
+
+  # Test runner
+  test-runner:
+    build:
+      context: .
+      dockerfile: Containerfile.test
+    container_name: mpi-test-runner
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://test_user:test_password@postgres-test:5432/mpi_test
+      DATABASE_MAX_CONNECTIONS: 5
+      DATABASE_MIN_CONNECTIONS: 1
+      SEARCH_INDEX_PATH: /tmp/test_index
+      MATCHING_THRESHOLD: 0.7
+      RUST_LOG: info
+      RUST_BACKTRACE: 1
+    networks:
+      - mpi-test-network
+    command:
+      - sh
+      - -ec
+      - |
+        for migration in migrations/*/up.sql; do
+          psql "$$DATABASE_URL" --quiet --set ON_ERROR_STOP=1 --file "$$migration"
+        done
+        cargo test --lib --test api_integration_test --test app_test --test web_integration_test
+
+networks:
+  mpi-test-network:
+    driver: bridge

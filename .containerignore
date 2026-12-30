@@ -6,9 +6,6 @@
 target/
 **/*.rs.bk
 
-# Test files
-tests/
-
 # Documentation
 *.md
 docs/
@@ -28,9 +25,9 @@ docs/
 search_index/
 test_index/
 
-# Docker files
-docker-compose*.yml
-Dockerfile
+# Container files
+podman-compose*.yml
+Containerfile*
 
 # CI/CD
 .github/

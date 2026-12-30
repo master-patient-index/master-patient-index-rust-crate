@@ -1,6 +1,7 @@
-# Multi-stage Dockerfile for Master Patient Index
+# Multi-stage Containerfile for Master Patient Index.
+# Build with `podman build --format docker`: the OCI format drops HEALTHCHECK.
 # Stage 1: Build stage with full Rust toolchain
-FROM rust:1.101-slim-bookworm AS builder
+FROM docker.io/library/rust:1.101-slim-bookworm AS builder
 
 # Install build dependencies
 RUN apt-get update && apt-get install -y \
@@ -26,7 +27,7 @@ COPY migrations ./migrations
 RUN cargo build --release
 
 # Stage 2: Runtime stage with minimal dependencies
-FROM debian:bookworm-slim
+FROM docker.io/library/debian:bookworm-slim
 
 # Install runtime dependencies
 RUN apt-get update && apt-get install -y \

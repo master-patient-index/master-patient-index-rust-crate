@@ -1,7 +1,7 @@
 //! Integration tests for the HTML web UI.
 //!
 //! Runs against a real PostgreSQL via `DATABASE_URL` — see
-//! `docker-compose.test.yml`. Tests exercise route → handler → repository →
+//! `podman-compose.test.yml`. Tests exercise route → handler → repository →
 //! template render and assert on rendered HTML, status codes, and redirects.
 
 mod common;

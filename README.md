@@ -4,7 +4,7 @@ A high-performance, enterprise-grade Master Patient Index system built with Rust
 
 [![Rust](https://img.shields.io/badge/rust-1.93%2B-orange.svg)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](LICENSE)
-[![Docker](https://img.shields.io/badge/docker-ready-brightgreen.svg)](Dockerfile)
+[![Podman](https://img.shields.io/badge/podman-ready-brightgreen.svg)](Containerfile)
 
 ## Overview
 
@@ -15,7 +15,7 @@ The Master Patient Index (MPI) is a critical healthcare system that maintains a 
 - ✅ **RESTful API**: Modern HTTP API with OpenAPI/Swagger documentation
 - ✅ **Event Streaming**: Real-time patient event publishing with audit logging
 - ✅ **Database Integration**: PostgreSQL with SeaORM and migrations
-- ✅ **Docker Ready**: Multi-stage builds, Docker Compose for dev/test/prod
+- ✅ **Podman Ready**: Multi-stage builds, Podman Compose for dev/test/prod
 - ✅ **Integration Tests**: Comprehensive test coverage
 - ✅ **Production Hardened**: Security, monitoring, and compliance features
 
@@ -23,7 +23,7 @@ The Master Patient Index (MPI) is a critical healthcare system that maintains a 
 
 - [Features](#features)
 - [Quick Start](#quick-start)
-- [Docker Deployment](#docker-deployment)
+- [Podman Deployment](#podman-deployment)
 - [Technology Stack](#technology-stack)
 - [Architecture](#architecture)
 - [Development](#development)
@@ -107,7 +107,7 @@ The Master Patient Index (MPI) is a critical healthcare system that maintains a 
 - ✅ Health check endpoints for orchestration
 - ✅ Graceful shutdown
 - ✅ Horizontal scaling support (stateless design)
-- ✅ Docker health checks
+- ✅ Podman health checks
 - ✅ Non-root container execution
 
 ### Observability
@@ -122,7 +122,7 @@ The Master Patient Index (MPI) is a critical healthcare system that maintains a 
 
 ## Quick Start
 
-### Option 1: Docker (Recommended)
+### Option 1: Podman (Recommended)
 
 ```bash
 # Clone repository
@@ -133,10 +133,10 @@ cd master-patient-index-rust-crate
 cp .env.example .env
 
 # Start all services (PostgreSQL + MPI)
-docker-compose up -d
+podman-compose up -d
 
 # View logs
-docker-compose logs -f mpi-server
+podman-compose logs -f mpi-server
 
 # Access the API
 curl http://localhost:8080/api/health
@@ -148,7 +148,7 @@ curl http://localhost:8080/api/health
 - **Swagger UI**: http://localhost:8080/swagger-ui
 - **pgAdmin** (optional): http://localhost:5050
   ```bash
-  docker-compose --profile tools up -d
+  podman-compose --profile tools up -d
   ```
 
 See [DEPLOY.md](DEPLOY.md) for complete deployment guide.
@@ -159,7 +159,7 @@ See [DEPLOY.md](DEPLOY.md) for complete deployment guide.
 
 - Rust 1.93+ ([Install Rust](https://rustup.rs/))
 - PostgreSQL 18+
-- SeaORM CLI: `cargo install sea-orm-cli`
+- The `psql` client
 
 ```bash
 # Clone repository
@@ -172,42 +172,46 @@ cp .env.example .env
 # Edit .env and set DATABASE_URL
 
 # Run migrations
-sea-orm-cli migrate up
+for f in migrations/*/up.sql; do
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --file "$f"
+done
 
 # Build and run
 cargo build --release
 cargo run --release
 ```
 
-## Docker Deployment
+## Podman Deployment
 
 ### Development Environment
 
 ```bash
 # Start services
-docker-compose up -d
+podman-compose up -d
 
 # Run migrations (first time)
-docker-compose exec mpi-server sea-orm-cli migrate up
+for f in migrations/*/up.sql; do
+  podman-compose exec -T postgres psql -U mpi_user -d mpi -v ON_ERROR_STOP=1 < "$f"
+done
 
 # View logs
-docker-compose logs -f
+podman-compose logs -f
 
 # Stop services
-docker-compose down
+podman-compose down
 ```
 
 ### Testing Environment
 
 ```bash
-# Run all tests in Docker
-docker-compose -f docker-compose.test.yml up --build
+# Run all tests in Podman
+podman-compose -f podman-compose.test.yml up --build
 
 # View test results
-docker-compose -f docker-compose.test.yml logs test-runner
+podman-compose -f podman-compose.test.yml logs test-runner
 
 # Clean up
-docker-compose -f docker-compose.test.yml down -v
+podman-compose -f podman-compose.test.yml down -v
 ```
 
 ### Production Deployment
@@ -217,10 +221,10 @@ docker-compose -f docker-compose.test.yml down -v
 cp .env.production.example .env.production
 
 # Build production image
-docker build -t mpi-server:v1.0.0 .
+podman build --format docker -t mpi-server:v1.0.0 .
 
 # Run with production config
-docker run -p 8080:8080 --env-file .env.production mpi-server:v1.0.0
+podman run -p 8080:8080 --env-file .env.production mpi-server:v1.0.0
 ```
 
 See [DEPLOY.md](DEPLOY.md) for comprehensive deployment instructions.
@@ -245,7 +249,7 @@ See [DEPLOY.md](DEPLOY.md) for comprehensive deployment instructions.
 | **Logging**                      | Tracing                              | Structured logging                       |
 | **Observability**                | OpenTelemetry                        | Structured observability                 |
 | **String Matching**              | strsim, fuzzy-matcher                | Jaro-Winkler, Levenshtein               |
-| **Containerization**             | Docker                               | Deployment packaging                     |
+| **Containerization**             | Podman                               | Deployment packaging                     |
 
 ## Architecture
 
@@ -363,16 +367,24 @@ cargo fix --allow-dirty
 
 ```bash
 # Create new migration
-sea-orm-cli migrate generate migration_name
+for f in migrations/*/up.sql; do
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --file "$f"
+done
 
 # Run pending migrations
-sea-orm-cli migrate up
+for f in migrations/*/up.sql; do
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --file "$f"
+done
 
 # Revert last migration
-sea-orm-cli migrate down
+for f in migrations/*/up.sql; do
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --file "$f"
+done
 
 # Check migration status
-sea-orm-cli migrate status
+for f in migrations/*/up.sql; do
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --file "$f"
+done
 ```
 
 ## API Documentation
@@ -495,8 +507,8 @@ cargo test --test api_integration_test
 # Run specific integration test
 cargo test --test api_integration_test test_create_patient
 
-# Run with Docker (recommended)
-docker-compose -f docker-compose.test.yml up --build
+# Run with Podman (recommended)
+podman-compose -f podman-compose.test.yml up --build
 ```
 
 ### Test Coverage
@@ -518,7 +530,7 @@ See [task-10.md](task-10.md) for integration testing details.
 
 ## Deployment
 
-### Docker Deployment
+### Podman Deployment
 
 See [DEPLOY.md](DEPLOY.md) for comprehensive deployment guide.
 
@@ -526,13 +538,13 @@ See [DEPLOY.md](DEPLOY.md) for comprehensive deployment guide.
 
 ```bash
 # Development
-docker-compose up -d
+podman-compose up -d
 
 # Testing
-docker-compose -f docker-compose.test.yml up
+podman-compose -f podman-compose.test.yml up
 
 # Production build
-docker build -t mpi-server:v1.0.0 .
+podman build --format docker -t mpi-server:v1.0.0 .
 ```
 
 ### Manual Deployment
@@ -540,7 +552,9 @@ docker build -t mpi-server:v1.0.0 .
 1. Build release binary: `cargo build --release`
 2. Copy binary: `cp target/release/master-patient-index /opt/master-patient-index/`
 3. Set up environment: `cp .env.production.example /opt/master-patient-index/.env`
-4. Run migrations: `sea-orm-cli migrate up`
+4. Run migrations: `for f in migrations/*/up.sql; do
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --file "$f"
+done
 5. Start service: `./master-patient-index`
 
 ### Kubernetes (Future)
@@ -553,7 +567,7 @@ Helm chart and Kubernetes manifests planned for Phase 13.
 
 - ✅ **Audit Logging**: Complete audit trail for HIPAA compliance
 - ✅ **Soft Delete**: Patient records never truly deleted
-- ✅ **Non-Root Containers**: Docker containers run as non-root user
+- ✅ **Non-Root Containers**: Podman containers run as non-root user
 - ✅ **Environment-Based Secrets**: No secrets in code or images
 - ✅ **CORS Configuration**: Configurable cross-origin policies
 
@@ -626,10 +640,10 @@ master-patient-index-rust-crate/
 │   └── lib.rs             # Library root
 ├── migrations/            # Database migrations
 ├── tests/                 # Integration tests
-├── Dockerfile             # Production container
-├── Dockerfile.test        # Test container
-├── docker-compose.yml     # Development environment
-├── docker-compose.test.yml # Test environment
+├── Containerfile             # Production container
+├── Containerfile.test        # Test container
+├── podman-compose.yml     # Development environment
+├── podman-compose.test.yml # Test environment
 ├── DEPLOY.md             # Deployment guide
 └── README.md             # This file
 ```
@@ -643,7 +657,7 @@ This project was developed in 11 comprehensive phases:
 3. **Phase 8**: Event Streaming & Audit Logging
 4. **Phase 9**: REST API Implementation
 5. **Phase 10**: Integration Testing
-6. **Phase 11**: Docker & Deployment
+6. **Phase 11**: Podman & Deployment
 
 See individual `task-*.md` files for detailed phase documentation.
 

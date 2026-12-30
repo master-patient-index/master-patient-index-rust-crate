@@ -40,7 +40,7 @@ cargo test --lib -- --nocapture               # With stdout output
 
 Run with: `cargo test --test api_integration_test`
 
-**Requires:** PostgreSQL database running (see docker-compose.test.yml)
+**Requires:** PostgreSQL database running (see podman-compose.test.yml)
 
 Integration tests are in `tests/` and test full HTTP request/response cycles against real dependencies.
 
@@ -54,8 +54,8 @@ Integration tests are in `tests/` and test full HTTP request/response cycles aga
 ### Running Integration Tests
 
 ```bash
-# With Docker
-docker-compose -f docker-compose.test.yml up
+# With Podman
+podman-compose -f podman-compose.test.yml up
 
 # Locally (requires running PostgreSQL)
 DATABASE_URL=postgres://user:pass@localhost/mpi_test cargo test --test api_integration_test

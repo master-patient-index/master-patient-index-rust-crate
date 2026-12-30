@@ -34,7 +34,7 @@ Testing:
 Deployment:
 - Infrastructure as Code: OpenTofu <https://opentofu.org>
 - Multi-cloud deployments: Google Cloud, Amazon Cloud, Microsoft Cloud
-- Containerization: Docker, Docker Compose, Kubernetes
+- Containerization: Podman, Podman Compose, Kubernetes
 
 ## Production Requirements
 
@@ -89,9 +89,9 @@ Deployment:
 - 7 integration tests covering full HTTP lifecycle
 - Real dependencies (PostgreSQL, Tantivy)
 
-### Phase 11: Docker & Deployment
-- Multi-stage Dockerfile (85% smaller images)
-- Docker Compose for dev and test environments
+### Phase 11: Podman & Deployment
+- Multi-stage Containerfile (85% smaller images)
+- Podman Compose for dev and test environments
 - DEPLOY.md guide
 
 ### Phase 12: Documentation
