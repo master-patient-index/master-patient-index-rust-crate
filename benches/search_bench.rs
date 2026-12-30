@@ -1,7 +1,9 @@
 //! Benchmarks for patient search engine
 
 use chrono::{NaiveDate, Utc};
-use criterion::{Criterion, black_box, criterion_group, criterion_main};
+use std::hint::black_box;
+
+use criterion::{Criterion, criterion_group, criterion_main};
 use tempfile::TempDir;
 use uuid::Uuid;
 

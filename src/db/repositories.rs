@@ -9,6 +9,18 @@ use super::models::*;
 use crate::Result;
 use crate::models::{Address, ContactPoint, HumanName, Identifier, Patient, PatientLink};
 
+/// The stored form of a unit enum variant: the database checks expect lower case.
+fn code(value: impl std::fmt::Debug) -> String {
+    format!("{value:?}").to_lowercase()
+}
+
+fn link_type_code(link_type: &crate::models::LinkType) -> String {
+    match link_type {
+        crate::models::LinkType::ReplacedBy => "replaced_by".to_string(),
+        other => code(other),
+    }
+}
+
 /// Audit context for tracking user actions
 #[derive(Debug, Clone)]
 pub struct AuditContext {
@@ -166,7 +178,7 @@ impl SeaOrmPatientRepository {
         let new_patient = patients::ActiveModel {
             id: Set(patient.id),
             active: Set(patient.active),
-            gender: Set(format!("{:?}", patient.gender)),
+            gender: Set(code(patient.gender)),
             birth_date: Set(patient.birth_date),
             deceased: Set(patient.deceased),
             deceased_datetime: Set(patient.deceased_datetime),
@@ -185,7 +197,7 @@ impl SeaOrmPatientRepository {
         let mut names = vec![patient_names::ActiveModel {
             id: Set(Uuid::new_v4()),
             patient_id: Set(patient.id),
-            use_type: Set(patient.name.use_type.as_ref().map(|u| format!("{:?}", u))),
+            use_type: Set(patient.name.use_type.as_ref().map(code)),
             family: Set(patient.name.family.clone()),
             given: Set(patient.name.given.clone()),
             prefix: Set(patient.name.prefix.clone()),
@@ -200,7 +212,7 @@ impl SeaOrmPatientRepository {
             names.push(patient_names::ActiveModel {
                 id: Set(Uuid::new_v4()),
                 patient_id: Set(patient.id),
-                use_type: Set(add_name.use_type.as_ref().map(|u| format!("{:?}", u))),
+                use_type: Set(add_name.use_type.as_ref().map(code)),
                 family: Set(add_name.family.clone()),
                 given: Set(add_name.given.clone()),
                 prefix: Set(add_name.prefix.clone()),
@@ -218,8 +230,8 @@ impl SeaOrmPatientRepository {
             .map(|id| patient_identifiers::ActiveModel {
                 id: Set(Uuid::new_v4()),
                 patient_id: Set(patient.id),
-                use_type: Set(id.use_type.as_ref().map(|u| format!("{:?}", u))),
-                identifier_type: Set(format!("{:?}", id.identifier_type)),
+                use_type: Set(id.use_type.as_ref().map(code)),
+                identifier_type: Set(format!("{:?}", id.identifier_type).to_uppercase()),
                 system: Set(id.system.clone()),
                 value: Set(id.value.clone()),
                 assigner: Set(id.assigner.clone()),
@@ -257,9 +269,9 @@ impl SeaOrmPatientRepository {
             .map(|(idx, cp)| patient_contacts::ActiveModel {
                 id: Set(Uuid::new_v4()),
                 patient_id: Set(patient.id),
-                system: Set(format!("{:?}", cp.system)),
+                system: Set(code(&cp.system)),
                 value: Set(cp.value.clone()),
-                use_type: Set(cp.use_type.as_ref().map(|u| format!("{:?}", u))),
+                use_type: Set(cp.use_type.as_ref().map(code)),
                 is_primary: Set(idx == 0),
                 created_at: Set(Utc::now()),
                 updated_at: Set(Utc::now()),
@@ -274,7 +286,7 @@ impl SeaOrmPatientRepository {
                 id: Set(Uuid::new_v4()),
                 patient_id: Set(patient.id),
                 other_patient_id: Set(link.other_patient_id),
-                link_type: Set(format!("{:?}", link.link_type)),
+                link_type: Set(link_type_code(&link.link_type)),
                 created_at: Set(Utc::now()),
                 created_by: Set(None),
             })
@@ -301,9 +313,9 @@ impl SeaOrmPatientRepository {
 
         // Parse gender
         let gender = match db_patient.gender.as_str() {
-            "Male" => Gender::Male,
-            "Female" => Gender::Female,
-            "Other" => Gender::Other,
+            "male" => Gender::Male,
+            "female" => Gender::Female,
+            "other" => Gender::Other,
             _ => Gender::Unknown,
         };
 
@@ -318,13 +330,13 @@ impl SeaOrmPatientRepository {
                 .use_type
                 .as_ref()
                 .and_then(|u| match u.as_str() {
-                    "Usual" => Some(NameUse::Usual),
-                    "Official" => Some(NameUse::Official),
-                    "Temp" => Some(NameUse::Temp),
-                    "Nickname" => Some(NameUse::Nickname),
-                    "Anonymous" => Some(NameUse::Anonymous),
-                    "Old" => Some(NameUse::Old),
-                    "Maiden" => Some(NameUse::Maiden),
+                    "usual" => Some(NameUse::Usual),
+                    "official" => Some(NameUse::Official),
+                    "temp" => Some(NameUse::Temp),
+                    "nickname" => Some(NameUse::Nickname),
+                    "anonymous" => Some(NameUse::Anonymous),
+                    "old" => Some(NameUse::Old),
+                    "maiden" => Some(NameUse::Maiden),
                     _ => None,
                 }),
             family: primary_name.family.clone(),
@@ -339,13 +351,13 @@ impl SeaOrmPatientRepository {
             .filter(|n| !n.is_primary)
             .map(|n| HumanName {
                 use_type: n.use_type.as_ref().and_then(|u| match u.as_str() {
-                    "Usual" => Some(NameUse::Usual),
-                    "Official" => Some(NameUse::Official),
-                    "Temp" => Some(NameUse::Temp),
-                    "Nickname" => Some(NameUse::Nickname),
-                    "Anonymous" => Some(NameUse::Anonymous),
-                    "Old" => Some(NameUse::Old),
-                    "Maiden" => Some(NameUse::Maiden),
+                    "usual" => Some(NameUse::Usual),
+                    "official" => Some(NameUse::Official),
+                    "temp" => Some(NameUse::Temp),
+                    "nickname" => Some(NameUse::Nickname),
+                    "anonymous" => Some(NameUse::Anonymous),
+                    "old" => Some(NameUse::Old),
+                    "maiden" => Some(NameUse::Maiden),
                     _ => None,
                 }),
                 family: n.family.clone(),
@@ -370,11 +382,11 @@ impl SeaOrmPatientRepository {
                 };
 
                 let use_type = id.use_type.as_ref().and_then(|u| match u.as_str() {
-                    "Usual" => Some(IdentifierUse::Usual),
-                    "Official" => Some(IdentifierUse::Official),
-                    "Temp" => Some(IdentifierUse::Temp),
-                    "Secondary" => Some(IdentifierUse::Secondary),
-                    "Old" => Some(IdentifierUse::Old),
+                    "usual" => Some(IdentifierUse::Usual),
+                    "official" => Some(IdentifierUse::Official),
+                    "temp" => Some(IdentifierUse::Temp),
+                    "secondary" => Some(IdentifierUse::Secondary),
+                    "old" => Some(IdentifierUse::Old),
                     _ => None,
                 });
 
@@ -407,22 +419,22 @@ impl SeaOrmPatientRepository {
             .iter()
             .filter_map(|cp| {
                 let system = match cp.system.as_str() {
-                    "Phone" => ContactPointSystem::Phone,
-                    "Fax" => ContactPointSystem::Fax,
-                    "Email" => ContactPointSystem::Email,
-                    "Pager" => ContactPointSystem::Pager,
-                    "Url" => ContactPointSystem::Url,
-                    "Sms" => ContactPointSystem::Sms,
-                    "Other" => ContactPointSystem::Other,
+                    "phone" => ContactPointSystem::Phone,
+                    "fax" => ContactPointSystem::Fax,
+                    "email" => ContactPointSystem::Email,
+                    "pager" => ContactPointSystem::Pager,
+                    "url" => ContactPointSystem::Url,
+                    "sms" => ContactPointSystem::Sms,
+                    "other" => ContactPointSystem::Other,
                     _ => return None,
                 };
 
                 let use_type = cp.use_type.as_ref().and_then(|u| match u.as_str() {
-                    "Home" => Some(ContactPointUse::Home),
-                    "Work" => Some(ContactPointUse::Work),
-                    "Temp" => Some(ContactPointUse::Temp),
-                    "Old" => Some(ContactPointUse::Old),
-                    "Mobile" => Some(ContactPointUse::Mobile),
+                    "home" => Some(ContactPointUse::Home),
+                    "work" => Some(ContactPointUse::Work),
+                    "temp" => Some(ContactPointUse::Temp),
+                    "old" => Some(ContactPointUse::Old),
+                    "mobile" => Some(ContactPointUse::Mobile),
                     _ => None,
                 });
 
@@ -439,10 +451,10 @@ impl SeaOrmPatientRepository {
             .iter()
             .filter_map(|link| {
                 let link_type = match link.link_type.as_str() {
-                    "ReplacedBy" => LinkType::ReplacedBy,
-                    "Replaces" => LinkType::Replaces,
-                    "Refer" => LinkType::Refer,
-                    "Seealso" => LinkType::Seealso,
+                    "replaced_by" => LinkType::ReplacedBy,
+                    "replaces" => LinkType::Replaces,
+                    "refer" => LinkType::Refer,
+                    "seealso" => LinkType::Seealso,
                     _ => return None,
                 };
 
@@ -631,7 +643,7 @@ impl PatientRepository for SeaOrmPatientRepository {
         let update_model = patients::ActiveModel {
             id: Set(patient.id),
             active: Set(patient.active),
-            gender: Set(format!("{:?}", patient.gender)),
+            gender: Set(code(patient.gender)),
             birth_date: Set(patient.birth_date),
             deceased: Set(patient.deceased),
             deceased_datetime: Set(patient.deceased_datetime),

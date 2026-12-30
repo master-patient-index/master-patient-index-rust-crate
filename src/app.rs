@@ -12,12 +12,12 @@ use loco_rs::{
     app::{AppContext, Hooks},
     bgworker::Queue,
     boot::{BootResult, StartMode, create_app},
+    config::Config as LocoConfig,
     controller::{AppRoutes, views::engines::TeraView},
     environment::Environment,
     errors::Error as LocoError,
     task::Tasks,
 };
-use sea_orm::DatabaseConnection;
 use sea_orm_migration::prelude::*;
 
 use crate::api::rest::{AppState, create_router as create_api_router};
@@ -29,7 +29,7 @@ use crate::streaming::{EventProducer, InMemoryEventPublisher};
 use crate::web;
 
 /// Empty migrator. Our SQL migrations live under `migrations/` and are run
-/// out-of-band via `sea-orm-cli migrate up`; the Loco migrator is not used.
+/// out-of-band with `psql`; the Loco migrator is not used.
 pub struct Migrator;
 
 #[async_trait]
@@ -52,8 +52,12 @@ impl Hooks for App {
         env!("CARGO_PKG_VERSION").to_string()
     }
 
-    async fn boot(mode: StartMode, environment: &Environment) -> LocoResult<BootResult> {
-        create_app::<Self, Migrator>(mode, environment).await
+    async fn boot(
+        mode: StartMode,
+        environment: &Environment,
+        config: LocoConfig,
+    ) -> LocoResult<BootResult> {
+        create_app::<Self, Migrator>(mode, environment, config).await
     }
 
     fn routes(_ctx: &AppContext) -> AppRoutes {
@@ -82,11 +86,11 @@ impl Hooks for App {
         tasks.register(crate::tasks::ReindexTask);
     }
 
-    async fn truncate(_db: &DatabaseConnection) -> LocoResult<()> {
+    async fn truncate(_ctx: &AppContext) -> LocoResult<()> {
         Ok(())
     }
 
-    async fn seed(_db: &DatabaseConnection, _base: &std::path::Path) -> LocoResult<()> {
+    async fn seed(_ctx: &AppContext, _base: &std::path::Path) -> LocoResult<()> {
         Ok(())
     }
 }

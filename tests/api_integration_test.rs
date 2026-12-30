@@ -6,7 +6,6 @@ use axum::{
     body::Body,
     http::{Request, StatusCode},
 };
-use serde_json::json;
 use tower::ServiceExt; // for `oneshot` and `ready`
 
 use master_patient_index::{api::ApiResponse, models::Patient};
@@ -42,16 +41,12 @@ async fn test_create_patient() {
 
     let family_name = common::unique_patient_name("Create");
 
-    let patient_json = json!({
-        "id": "00000000-0000-0000-0000-000000000000",
-        "name": {
-            "use": "official",
-            "family": family_name,
-            "given": ["Integration", "Test"]
-        },
-        "birth_date": "1990-05-15",
-        "gender": "female"
-    });
+    let patient_json = common::patient_json(
+        &family_name,
+        &["Integration", "Test"],
+        "1990-05-15",
+        "female",
+    );
 
     let response = app
         .oneshot(
@@ -87,16 +82,7 @@ async fn test_create_and_get_patient() {
     let family_name = common::unique_patient_name("CreateGet");
 
     // Create patient
-    let patient_json = json!({
-        "id": "00000000-0000-0000-0000-000000000000",
-        "name": {
-            "use": "official",
-            "family": family_name,
-            "given": ["Get", "Test"]
-        },
-        "birth_date": "1985-03-20",
-        "gender": "male"
-    });
+    let patient_json = common::patient_json(&family_name, &["Get", "Test"], "1985-03-20", "male");
 
     let create_response = app
         .clone()
@@ -153,16 +139,7 @@ async fn test_update_patient() {
     let family_name = common::unique_patient_name("Update");
 
     // Create patient
-    let patient_json = json!({
-        "id": "00000000-0000-0000-0000-000000000000",
-        "name": {
-            "use": "official",
-            "family": family_name,
-            "given": ["Update"]
-        },
-        "birth_date": "1975-11-10",
-        "gender": "other"
-    });
+    let patient_json = common::patient_json(&family_name, &["Update"], "1975-11-10", "other");
 
     let create_response = app
         .clone()
@@ -218,16 +195,7 @@ async fn test_delete_patient() {
     let family_name = common::unique_patient_name("Delete");
 
     // Create patient
-    let patient_json = json!({
-        "id": "00000000-0000-0000-0000-000000000000",
-        "name": {
-            "use": "official",
-            "family": family_name,
-            "given": ["Delete"]
-        },
-        "birth_date": "1988-07-25",
-        "gender": "unknown"
-    });
+    let patient_json = common::patient_json(&family_name, &["Delete"], "1988-07-25", "unknown");
 
     let create_response = app
         .clone()
@@ -286,16 +254,7 @@ async fn test_search_patients() {
     let family_name = common::unique_patient_name("Search");
 
     // Create a patient to search for
-    let patient_json = json!({
-        "id": "00000000-0000-0000-0000-000000000000",
-        "name": {
-            "use": "official",
-            "family": family_name,
-            "given": ["Searchable"]
-        },
-        "birth_date": "1992-04-18",
-        "gender": "female"
-    });
+    let patient_json = common::patient_json(&family_name, &["Searchable"], "1992-04-18", "female");
 
     let create_response = app
         .clone()

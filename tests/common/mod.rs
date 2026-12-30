@@ -43,6 +43,37 @@ pub async fn create_test_router() -> Router {
     create_router(state)
 }
 
+/// A request body for a new patient, with every field the API requires.
+pub fn patient_json(
+    family: &str,
+    given: &[&str],
+    birth_date: &str,
+    gender: &str,
+) -> serde_json::Value {
+    serde_json::json!({
+        "id": "00000000-0000-0000-0000-000000000000",
+        "identifiers": [],
+        "active": true,
+        "name": {
+            "use_type": "official",
+            "family": family,
+            "given": given,
+            "prefix": [],
+            "suffix": []
+        },
+        "additional_names": [],
+        "telecom": [],
+        "gender": gender,
+        "birth_date": birth_date,
+        "deceased": false,
+        "addresses": [],
+        "photo": [],
+        "links": [],
+        "created_at": "2026-01-01T00:00:00Z",
+        "updated_at": "2026-01-01T00:00:00Z"
+    })
+}
+
 /// Create a test router for the HTML web UI.
 ///
 /// Builds a `WebState` from the same `AppState` used by the JSON API tests and
@@ -50,8 +81,8 @@ pub async fn create_test_router() -> Router {
 /// the working directory, so the relative path resolves correctly.
 pub async fn create_test_web_router() -> Router {
     let state = create_test_app_state().await;
-    let views =
-        TeraView::from_custom_dir(&"assets/views").expect("Tera view init from assets/views");
+    let views = TeraView::from_custom_dir(&"assets/views", |_| Ok(()))
+        .expect("Tera view init from assets/views");
     let web_state = WebState {
         patient_repository: state.patient_repository.clone(),
         search_engine: state.search_engine.clone(),

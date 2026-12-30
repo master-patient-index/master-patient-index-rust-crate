@@ -1,7 +1,9 @@
 //! Benchmarks for patient matching algorithms
 
 use chrono::{NaiveDate, Utc};
-use criterion::{Criterion, black_box, criterion_group, criterion_main};
+use std::hint::black_box;
+
+use criterion::{Criterion, criterion_group, criterion_main};
 use uuid::Uuid;
 
 use master_patient_index::config::MatchingConfig;

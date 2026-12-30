@@ -101,9 +101,9 @@ pub fn create_router(state: AppState) -> Router {
         .route("/health", get(handlers::health_check))
         // Patient CRUD
         .route("/patients", post(handlers::create_patient))
-        .route("/patients/:id", get(handlers::get_patient))
-        .route("/patients/:id", put(handlers::update_patient))
-        .route("/patients/:id", delete(handlers::delete_patient))
+        .route("/patients/{id}", get(handlers::get_patient))
+        .route("/patients/{id}", put(handlers::update_patient))
+        .route("/patients/{id}", delete(handlers::delete_patient))
         // Search
         .route("/patients/search", get(handlers::search_patients))
         // Matching
@@ -116,10 +116,13 @@ pub fn create_router(state: AppState) -> Router {
         .route("/patients/merge", post(handlers::merge_patients))
         .route("/patients/deduplicate", post(handlers::batch_deduplicate))
         // Privacy
-        .route("/patients/:id/export", get(handlers::export_patient_data))
-        .route("/patients/:id/masked", get(handlers::get_patient_masked))
+        .route("/patients/{id}/export", get(handlers::export_patient_data))
+        .route("/patients/{id}/masked", get(handlers::get_patient_masked))
         // Audit
-        .route("/patients/:id/audit", get(handlers::get_patient_audit_logs))
+        .route(
+            "/patients/{id}/audit",
+            get(handlers::get_patient_audit_logs),
+        )
         .route("/audit/recent", get(handlers::get_recent_audit_logs))
         .route("/audit/user", get(handlers::get_user_audit_logs))
         .with_state(state);

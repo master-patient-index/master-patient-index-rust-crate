@@ -108,11 +108,10 @@ CREATE TRIGGER audit_organizations_changes
     EXECUTE FUNCTION audit_organization_changes();
 
 -- Full-text search support (using PostgreSQL built-in)
-CREATE INDEX idx_patient_names_family_trgm ON patient_names USING gin(family gin_trgm_ops);
-CREATE INDEX idx_patient_names_given_trgm ON patient_names USING gin(given gin_trgm_ops);
-
--- Enable pg_trgm extension for fuzzy matching
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX idx_patient_names_family_trgm ON patient_names USING gin(family gin_trgm_ops);
+-- `given` is an array, which trigram operators do not take: index its elements.
+CREATE INDEX idx_patient_names_given_trgm ON patient_names USING gin(given);
 
 -- Composite indexes for common queries
 CREATE INDEX idx_patients_active_gender ON patients(active, gender) WHERE deleted_at IS NULL;
