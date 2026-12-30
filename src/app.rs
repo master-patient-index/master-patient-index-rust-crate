@@ -12,12 +12,12 @@ use loco_rs::{
     app::{AppContext, Hooks},
     bgworker::Queue,
     boot::{BootResult, StartMode, create_app},
+    config::Config as LocoConfig,
     controller::{AppRoutes, views::engines::TeraView},
     environment::Environment,
     errors::Error as LocoError,
     task::Tasks,
 };
-use sea_orm::DatabaseConnection;
 use sea_orm_migration::prelude::*;
 
 use crate::api::rest::{AppState, create_router as create_api_router};
@@ -52,8 +52,12 @@ impl Hooks for App {
         env!("CARGO_PKG_VERSION").to_string()
     }
 
-    async fn boot(mode: StartMode, environment: &Environment) -> LocoResult<BootResult> {
-        create_app::<Self, Migrator>(mode, environment).await
+    async fn boot(
+        mode: StartMode,
+        environment: &Environment,
+        config: LocoConfig,
+    ) -> LocoResult<BootResult> {
+        create_app::<Self, Migrator>(mode, environment, config).await
     }
 
     fn routes(_ctx: &AppContext) -> AppRoutes {
@@ -80,11 +84,11 @@ impl Hooks for App {
 
     fn register_tasks(_tasks: &mut Tasks) {}
 
-    async fn truncate(_db: &DatabaseConnection) -> LocoResult<()> {
+    async fn truncate(_ctx: &AppContext) -> LocoResult<()> {
         Ok(())
     }
 
-    async fn seed(_db: &DatabaseConnection, _base: &std::path::Path) -> LocoResult<()> {
+    async fn seed(_ctx: &AppContext, _base: &std::path::Path) -> LocoResult<()> {
         Ok(())
     }
 }

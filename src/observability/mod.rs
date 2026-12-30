@@ -1,6 +1,6 @@
 //! Observability setup with OpenTelemetry
 
-use opentelemetry::{KeyValue, global};
+use opentelemetry::KeyValue;
 use opentelemetry_sdk::Resource;
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 
@@ -13,10 +13,12 @@ pub mod traces;
 /// Initialize OpenTelemetry tracing and logging
 pub fn init_telemetry(config: &ObservabilityConfig) -> Result<()> {
     // Set up resource with service information
-    let _resource = Resource::new(vec![
-        KeyValue::new("service.name", config.service_name.clone()),
-        KeyValue::new("service.version", env!("CARGO_PKG_VERSION")),
-    ]);
+    let _resource = Resource::builder()
+        .with_attributes([
+            KeyValue::new("service.name", config.service_name.clone()),
+            KeyValue::new("service.version", env!("CARGO_PKG_VERSION")),
+        ])
+        .build();
 
     // TODO: Initialize OTLP exporter
     // let tracer = opentelemetry_otlp::new_pipeline()
@@ -39,7 +41,8 @@ pub fn init_telemetry(config: &ObservabilityConfig) -> Result<()> {
 
 /// Shutdown OpenTelemetry
 pub fn shutdown_telemetry() {
-    global::shutdown_tracer_provider();
+    // No tracer provider is installed yet (see the TODO in `init_telemetry`),
+    // so there is nothing to flush.
 }
 
 /// Custom metrics for MPI system

@@ -37,14 +37,14 @@ pub fn router(state: WebState) -> Router {
         .route("/patients/match", post(handlers::match_submit))
         .route("/patients/merge", get(handlers::merge_form))
         .route("/patients/merge", post(handlers::merge_submit))
-        .route("/patients/:id", get(handlers::patients_show))
-        .route("/patients/:id/edit", get(handlers::patients_edit))
-        .route("/patients/:id/edit", post(handlers::patients_update))
+        .route("/patients/{id}", get(handlers::patients_show))
+        .route("/patients/{id}/edit", get(handlers::patients_edit))
+        .route("/patients/{id}/edit", post(handlers::patients_update))
         .route(
-            "/patients/:id/delete",
+            "/patients/{id}/delete",
             get(handlers::patients_delete_confirm),
         )
-        .route("/patients/:id/delete", post(handlers::patients_delete))
+        .route("/patients/{id}/delete", post(handlers::patients_delete))
         .with_state(state)
 }
 
@@ -57,7 +57,8 @@ mod tests {
     /// All Tera templates load and render without referencing undefined identifiers.
     #[test]
     fn templates_render() {
-        let views = TeraView::from_custom_dir(&"assets/views").expect("view engine builds");
+        let views =
+            TeraView::from_custom_dir(&"assets/views", |_| Ok(())).expect("view engine builds");
 
         let home = views
             .render(
